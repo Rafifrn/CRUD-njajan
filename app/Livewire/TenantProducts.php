@@ -73,6 +73,10 @@ class TenantProducts extends Component
      */
     public array $groups = [];
 
+    /** Set when a client sync carried more groups/options than the limits allow (tampering): save() refuses. */
+    #[Locked]
+    public bool $groupsInvalid = false;
+
     // --- quick add row ---
     public string $qaName = '';
 
@@ -195,20 +199,30 @@ class TenantProducts extends Component
         };
     }
 
-    /** Case-insensitive duplicate check among siblings: group names per product, option names per group. */
+    /**
+     * Case-insensitive duplicate check among siblings: group names per product, option names per group.
+     * O(n): first index of each lowercased name per sibling list is built once per validation run (hash set).
+     */
     private function uniqueLabel(string $what): Closure
     {
-        return function (string $attribute, mixed $value, Closure $fail) use ($what) {
+        $firstSeen = []; // "parent path" => [lowercased name => first index]
+
+        return function (string $attribute, mixed $value, Closure $fail) use ($what, &$firstSeen) {
             $parts = explode('.', $attribute); // groups.{i}.name | groups.{i}.options.{j}.name
             $self = (int) ($what === 'Grup' ? $parts[1] : $parts[3]);
-            $list = $what === 'Grup' ? $this->groups : ($this->groups[(int) $parts[1]]['options'] ?? []);
-            $needle = mb_strtolower(trim((string) $value));
-            foreach ($list as $j => $row) {
-                if ($j < $self && mb_strtolower(trim((string) ($row['name'] ?? ''))) === $needle) {
-                    $fail("$what “".trim((string) $value).'” dipakai dua kali. Pakai nama lain.');
-
-                    return;
+            $parent = $what === 'Grup' ? '' : $parts[1];
+            $firstSeen[$parent] ??= (function () use ($what, $parent) {
+                $map = [];
+                $list = $what === 'Grup' ? $this->groups : ($this->groups[(int) $parent]['options'] ?? []);
+                foreach ($list as $j => $row) {
+                    $map[mb_strtolower(trim((string) ($row['name'] ?? '')))] ??= $j;
                 }
+
+                return $map;
+            })();
+            $needle = mb_strtolower(trim((string) $value));
+            if (isset($firstSeen[$parent][$needle]) && $firstSeen[$parent][$needle] < $self) {
+                $fail("$what “".trim((string) $value).'” dipakai dua kali. Pakai nama lain.');
             }
         };
     }
@@ -333,6 +347,12 @@ class TenantProducts extends Component
         $this->name = self::cleanName($this->name);
         $this->price = self::cleanPrice($this->price);
         $this->calories = trim($this->calories);
+        if ($this->groupsInvalid) {
+            $this->addError('groups', 'Terlalu banyak grup/opsi. Maksimal '.ProductOptionGroup::MAX_GROUPS.' grup dan '.ProductOptionGroup::MAX_OPTIONS.' opsi per grup.');
+            $this->dispatch('form-invalid');
+
+            return;
+        }
         $this->groups = self::cleanGroups($this->groups);
         try {
             $this->validate();
@@ -456,10 +476,55 @@ class TenantProducts extends Component
         }
     }
 
+    /**
+     * Runs on every client sync of the builder tree. Bounds it BEFORE anything iterates it (render, cleanGroups,
+     * validator: OWASP resource limits) and normalises a malformed shape instead of letting render() 500.
+     */
+    public function updatedGroups(): void
+    {
+        $this->groupsInvalid = false;
+        if (! is_array($this->groups)) {
+            $this->groups = [];
+        }
+        if (count($this->groups) > ProductOptionGroup::MAX_GROUPS) {
+            $this->groupsInvalid = true;
+            $this->groups = array_slice($this->groups, 0, ProductOptionGroup::MAX_GROUPS, true);
+        }
+        foreach ($this->groups as $gi => $g) {
+            if (is_array($g) && is_array($g['options'] ?? null) && count($g['options']) > ProductOptionGroup::MAX_OPTIONS) {
+                $this->groupsInvalid = true;
+                $this->groups[$gi]['options'] = array_slice($g['options'], 0, ProductOptionGroup::MAX_OPTIONS, true);
+            }
+        }
+        if ($this->groupsInvalid) {
+            $this->addError('groups', 'Terlalu banyak grup/opsi. Maksimal '.ProductOptionGroup::MAX_GROUPS.' grup dan '.ProductOptionGroup::MAX_OPTIONS.' opsi per grup.');
+        }
+        if (! self::groupsCanonical($this->groups)) {
+            $this->groups = self::cleanGroups($this->groups);
+        }
+    }
+
+    /** True when every group/option has the exact shape the Blade view and validator rely on. */
+    private static function groupsCanonical(array $groups): bool
+    {
+        foreach ($groups as $g) {
+            if (! is_array($g) || ! is_string($g['k'] ?? null) || ! is_string($g['name'] ?? null) || ! is_string($g['selection'] ?? null) || ! is_bool($g['required'] ?? null) || ! is_array($g['options'] ?? null)) {
+                return false;
+            }
+            foreach ($g['options'] as $o) {
+                if (! is_array($o) || ! is_string($o['k'] ?? null) || ! is_string($o['name'] ?? null) || ! is_string($o['delta'] ?? null)) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
     /** Rebuilds the client-supplied tree into the canonical shape (drops junk/non-scalars) before validation. */
     private static function cleanGroups(mixed $groups): array
     {
-        $str = fn ($v) => is_scalar($v) ? (string) $v : '';
+        $str = fn ($v) => is_scalar($v) ? mb_substr((string) $v, 0, 200) : ''; // cap length: the max:40 rule still rejects, but cleaning stays cheap
         $out = [];
         foreach (is_array($groups) ? $groups : [] as $g) {
             if (! is_array($g)) {
@@ -550,7 +615,7 @@ class TenantProducts extends Component
 
     public function resetForm(): void
     {
-        $this->reset(['showForm', 'editId', 'editType', 'category', 'name', 'description', 'price', 'image', 'existingImage', 'removeImage', 'isAvailable', 'calories', 'groups']);
+        $this->reset(['showForm', 'editId', 'editType', 'category', 'name', 'description', 'price', 'image', 'existingImage', 'removeImage', 'isAvailable', 'calories', 'groups', 'groupsInvalid']);
         $this->resetValidation();
     }
 
