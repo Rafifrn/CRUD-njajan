@@ -10,6 +10,7 @@ use App\Models\Tenant;
 use App\Services\OptionPricing;
 use App\Services\QueueNumber;
 use App\Support\SafeLog;
+use App\Support\Toast;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -186,6 +187,9 @@ class CheckoutController extends Controller
         foreach ($orders as $order) {
             $order->update(['payment_status' => 'paid']);
         }
+
+        // shown by the toaster on the page the browser lands on next (payment.success)
+        session()->flash('toast', Toast::orderCreated(collect($orders)));
 
         return response()->json([
             'success' => true,

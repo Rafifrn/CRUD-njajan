@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\UpdateOrderRequest;
 use App\Models\Order;
+use App\Support\MyOrders;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Auth;
 
@@ -21,6 +22,18 @@ class OrderController extends Controller
             ->get();
 
         return view('user.pesanan', compact('orders'));
+    }
+
+    /**
+     * Poll target of the user toaster: today's own orders, whitelisted fields only.
+     */
+    public function status()
+    {
+        // a poll must not use up the toast flashed by a checkout that is still redirecting
+        session()->reflash();
+
+        return response()->json(['orders' => MyOrders::today(Auth::user())->map(fn ($o) => MyOrders::row($o))->values()])
+            ->header('Cache-Control', 'no-store');
     }
 
     /**
