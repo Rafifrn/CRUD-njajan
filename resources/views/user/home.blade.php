@@ -1,60 +1,74 @@
 @extends('layouts.user')
 @section('title', 'Beranda — Njajan')
 @section('content')
-<section class="relative isolate overflow-hidden rounded-[2rem] bg-gradient-to-br from-coffee-bean to-mauve-bark text-amber-50 px-6 py-14 md:px-14 md:py-24 mb-8">
-    <div aria-hidden="true">
-        <div class="auth-blob w-72 h-72 bg-lime-glow/40 -top-16 -right-10"></div>
-        <div class="auth-blob w-80 h-80 bg-amber-200/20 -bottom-24 left-1/4" style="animation-delay:-6s"></div>
-    </div>
-    <div class="auth-rise">
-        <p class="inline-block rounded-full bg-white/10 backdrop-blur px-4 py-1.5 text-sm font-semibold mb-5">Halo, {{ Str::before(Auth::user()->name, ' ') }}</p>
-        <h1 class="text-5xl md:text-7xl font-extrabold tracking-tighter leading-[1.02] max-w-3xl">Jajan apa <span class="text-lime-glow">hari ini?</span></h1>
-        <p class="mt-5 text-amber-100/90 max-w-xl text-lg">Pilih tenant UMKM favoritmu, atau langsung jelajahi semua menu dalam satu keranjang.</p>
-        <a href="{{ route('order') }}" class="group mt-8 inline-flex items-center gap-3 rounded-full bg-lime-glow text-coffee-bean font-bold pl-7 pr-2 py-2 transition duration-300 hover:bg-amber-300 hover:shadow-xl hover:shadow-black/30 active:scale-95">
-            Lihat Semua Menu
-            <span class="grid place-items-center w-10 h-10 rounded-full bg-coffee-bean text-amber-50 transition duration-300 group-hover:translate-x-1"><x-icon name="arrow" class="w-5 h-5" /></span>
-        </a>
-    </div>
-</section>
-
-@if ($tenants->count())
-<div class="marquee overflow-hidden mb-12 [mask-image:linear-gradient(90deg,transparent,#000_8%,#000_92%,transparent)]" aria-hidden="true">
-    <div class="marquee-track">
-        @foreach ([1, 2] as $_)
-            @foreach ($tenants as $tenant)
-                <span class="rounded-full border border-warm-sand bg-white px-5 py-2 text-sm font-semibold whitespace-nowrap">{{ $tenant->name }}</span>
-            @endforeach
-        @endforeach
-    </div>
-</div>
-@endif
-
-<h2 class="text-3xl md:text-4xl font-extrabold tracking-tight mb-6">Tenant UMKM</h2>
-<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-    @forelse ($tenants as $tenant)
-        <a href="{{ route('order') }}?tenant={{ $tenant->slug }}" class="tenant-card group reveal">
-            <div class="aspect-square bg-coffee-bean flex items-center justify-center overflow-hidden">
-                @if ($tenant->logo)
-                    <img src="{{ asset('storage/'.$tenant->logo) }}" alt="" loading="lazy" class="h-full w-full object-cover">
-                @else
-                    <x-icon name="store" class="w-12 h-12 text-lime-glow" />
-                @endif
-            </div>
-            <div class="p-4 flex items-start justify-between gap-3">
-                <div class="min-w-0">
-                    <h3 class="font-bold text-lg truncate">{{ $tenant->name }}</h3>
-                    @if ($tenant->hasHours())<p class="text-xs text-warm-gray">Buka {{ $tenant->hhmm($tenant->opens_at) }}–{{ $tenant->hhmm($tenant->closes_at) }}</p>@endif
-                    @include('partials.tenant-status', ['tenant' => $tenant])
-                    <p class="text-sm text-warm-gray line-clamp-2">{{ $tenant->description }}</p>
-                    <p class="text-xs font-semibold text-mauve-bark mt-3">{{ $tenant->makanans_count }} makanan · {{ $tenant->minumen_count }} minuman</p>
-                </div>
-                <span class="tenant-arrow shrink-0"><x-icon name="arrow" class="w-4 h-4" /></span>
-            </div>
-        </a>
-    @empty
-        <div class="col-span-full text-center py-16 text-warm-gray">
-            <x-icon name="store" class="w-12 h-12 mx-auto mb-3" /> Belum ada tenant yang tersedia.
+@php
+    $hour = (int) now('Asia/Jakarta')->format('G'); // WIB, whatever the server timezone is
+    $greeting = match (true) { $hour >= 4 && $hour < 11 => 'pagi', $hour >= 11 && $hour < 15 => 'siang', $hour >= 15 && $hour < 18 => 'sore', default => 'malam' };
+    $openCount = $tenants->filter->isOpenNow()->count();
+@endphp
+<div>
+    <header class="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+            <p class="text-sm text-warm-gray">{{ now('Asia/Jakarta')->locale('id')->translatedFormat('l, j F Y') }}</p>
+            <h1 class="mt-1 text-2xl font-bold tracking-tight md:text-[32px] md:leading-10">Selamat {{ $greeting }}, {{ Str::before(Auth::user()->name, ' ') }}</h1>
+            <p class="mt-1 text-warm-gray">Mau makan apa hari ini?</p>
         </div>
-    @endforelse
+        <a href="{{ route('order') }}" class="btn btn-primary w-full sm:w-auto">Pesan sekarang <x-icon name="arrow" class="size-4" /></a>
+    </header>
+
+    @if ($activeOrders->isNotEmpty())
+        <section class="mt-8" data-active-orders aria-labelledby="aktif-h">
+            <div class="flex items-center justify-between gap-4">
+                <h2 id="aktif-h" class="text-base font-semibold">Pesanan aktif</h2>
+                <a href="{{ route('pesanan') }}" class="inline-flex min-h-11 items-center text-sm font-medium underline-offset-4 hover:underline">Lihat semua</a>
+            </div>
+            <ul class="mt-1 grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+                @foreach ($activeOrders->take(3) as $order)
+                    <li>@include('user.partials.order-mini', ['order' => $order])</li>
+                @endforeach
+            </ul>
+        </section>
+    @endif
+
+    <section class="mt-10" aria-labelledby="toko-h">
+        <h2 id="toko-h" class="text-base font-semibold">Toko</h2>
+        @if ($tenants->isNotEmpty())<p class="text-sm text-warm-gray">{{ $tenants->count() }} toko · {{ $openCount }} buka sekarang</p>@endif
+        <ul class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            @forelse ($tenants as $tenant)
+                @php $closed = ! $tenant->isOpenNow(); @endphp
+                <li>
+                    <a href="{{ route('order') }}?tenant={{ $tenant->slug }}" class="group flex h-full flex-col gap-4 rounded-xl border border-warm-sand bg-white p-4 transition duration-200 hover:-translate-y-0.5 hover:border-field-line">
+                        <div class="flex items-start gap-3">
+                            <span class="grid size-12 shrink-0 place-items-center overflow-hidden rounded-lg bg-sage-mist text-lg font-semibold text-coffee-bean {{ $closed ? 'opacity-60' : '' }}">
+                                @if ($tenant->logo)<img src="{{ asset('storage/'.$tenant->logo) }}" alt="" loading="lazy" class="size-full object-cover">@else<span aria-hidden="true">{{ Str::upper(Str::substr($tenant->name, 0, 1)) }}</span>@endif
+                            </span>
+                            <div class="min-w-0 flex-1">
+                                <h3 class="truncate font-semibold">{{ $tenant->name }}</h3>
+                                <p class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                                    @if ($closed)
+                                        @include('partials.tenant-status', ['tenant' => $tenant])
+                                    @else
+                                        <span class="badge gap-1.5 bg-emerald-50 text-emerald-900 ring-1 ring-emerald-200"><span class="size-1.5 rounded-full bg-emerald-700" aria-hidden="true"></span>Buka</span>
+                                    @endif
+                                    @if ($tenant->hasHours())<span class="inline-flex items-center gap-1 text-xs text-warm-gray num"><x-icon name="clock" class="size-3.5" />{{ $tenant->hhmm($tenant->opens_at) }}–{{ $tenant->hhmm($tenant->closes_at) }}</span>@endif
+                                </p>
+                            </div>
+                        </div>
+                        @if ($tenant->description)<p class="line-clamp-2 text-sm text-warm-gray">{{ $tenant->description }}</p>@endif
+                        <div class="mt-auto flex items-center justify-between gap-3 border-t border-warm-sand/60 pt-3 text-sm">
+                            <span class="text-warm-gray num">{{ $tenant->makanans_count }} makanan · {{ $tenant->minumen_count }} minuman</span>
+                            <span class="inline-flex shrink-0 items-center gap-1 font-medium">Lihat menu <x-icon name="arrow" class="size-4 transition-transform duration-200 group-hover:translate-x-0.5" /></span>
+                        </div>
+                    </a>
+                </li>
+            @empty
+                <li class="col-span-full rounded-xl border border-dashed border-warm-sand px-6 py-14 text-center">
+                    <x-icon name="store" class="mx-auto size-8 text-warm-gray" />
+                    <p class="mt-3 font-semibold">Belum ada toko</p>
+                    <p class="mt-1 text-sm text-warm-gray">Toko yang buka akan muncul di sini.</p>
+                </li>
+            @endforelse
+        </ul>
+    </section>
 </div>
 @endsection
