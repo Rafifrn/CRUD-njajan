@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\MakananController;
 use App\Http\Controllers\Admin\MinumanController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\CheckoutController;
+use App\Http\Controllers\KasirReceiptController;
 use App\Http\Controllers\MenuController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PaymentController;
@@ -104,6 +105,8 @@ Route::middleware(['auth', 'tenant'])->prefix('tenant')->group(function () {
     Route::view('/', 'tenant.orders')->name('tenant.orders');
     Route::view('/orders', 'tenant.orders')->name('tenant.orders.page');
     Route::view('/products', 'tenant.products')->name('tenant.products');
+    Route::view('/kasir', 'tenant.kasir')->name('tenant.kasir');
+    Route::get('/kasir/struk/{order:kode}', KasirReceiptController::class)->name('tenant.kasir.struk');
 });
 
 /*
