@@ -5,6 +5,16 @@
 @php
     $items = collect($makanans)->map(fn ($m) => ['type' => 'makanan', 'cat' => strtolower($m->category ?? 'makanan'), 'm' => $m])
         ->concat(collect($minumans)->map(fn ($m) => ['type' => 'minuman', 'cat' => 'minuman', 'm' => $m]));
+    // option groups per product ("type-id" => groups) for the options sheet; prices here are display only, checkout re-prices from the DB
+    $optionData = [];
+    foreach ($items as $row) {
+        $groups = $row['m']->optionGroups->filter(fn ($g) => $g->options->isNotEmpty())->map(fn ($g) => [
+            'id' => $g->id, 'name' => $g->name, 'selection' => $g->selection, 'required' => (bool) $g->is_required,
+            'options' => $g->options->map(fn ($o) => ['id' => $o->id, 'name' => $o->name, 'delta' => (int) $o->price_delta])->values(),
+        ])->values();
+        if ($groups->isNotEmpty()) { $optionData[$row['type'].'-'.$row['m']->id] = $groups; }
+    }
+    $kcal = fn ($p) => $p->calories === null ? '— kkal' : number_format($p->calories, 0, ',', '.').' kkal';
 @endphp
 
 <h1 class="page-title mb-6">Menu</h1>
@@ -32,7 +42,7 @@
             @php $p = $row['m']; $closed = ! ($p->tenant?->isOpenNow() ?? true); $img = $p->image ? (str_starts_with($p->image, 'http') ? $p->image : asset('storage/'.$p->image)) : null; @endphp
             <article class="item-card card overflow-hidden flex flex-col cursor-pointer hover:shadow-lg transition-shadow duration-200 {{ $closed ? 'opacity-60' : '' }}"
                      data-category="{{ $row['cat'] }}" data-tenant="{{ $p->tenant->slug ?? '' }}"
-                     data-name="{{ $p->name }}" data-desc="{{ $p->description }}" data-tenant-name="{{ $p->tenant->name ?? 'Tenant' }}" data-price="{{ (int) $p->price }}" data-img="{{ $img }}" @if ($closed) data-closed="1" @endif>
+                     data-name="{{ $p->name }}" data-desc="{{ $p->description }}" data-tenant-name="{{ $p->tenant->name ?? 'Tenant' }}" data-price="{{ (int) $p->price }}" data-img="{{ $img }}" data-kcal="{{ $kcal($p) }}" data-type="{{ $row['type'] }}" data-id="{{ $p->id }}" @if ($closed) data-closed="1" @endif>
                 <div class="h-44 bg-sage-mist overflow-hidden relative">
                     @if ($closed)<span class="absolute top-2 left-2 badge bg-red-100 text-red-800 shadow">{{ ($p->tenant->is_temporarily_closed) ? 'Tutup sementara' : 'Tutup · '.$p->tenant->nextOpeningLabel() }}</span>@endif
                     @if ($img)
@@ -44,13 +54,15 @@
                 <div class="p-4 flex flex-col flex-1">
                     <h2 class="font-sans font-bold text-lg leading-snug" style="font-family:var(--font-sans);letter-spacing:0"><button type="button" class="text-left">{{ $p->name }}</button></h2>
                     <p class="text-xs font-semibold text-mauve-bark mb-1">{{ $p->tenant->name ?? 'Tenant' }}</p>
-                    <p class="text-sm text-warm-gray line-clamp-2 mb-3">{{ $p->description }}</p>
+                    <p class="text-sm text-warm-gray line-clamp-2 mb-1">{{ $p->description }}</p>
+                    <p class="text-xs font-semibold text-mauve-bark mb-3 num">{{ $kcal($p) }}@if (isset($optionData[$row['type'].'-'.$p->id])) · <span class="font-normal">Ada pilihan opsi</span>@endif</p>
                     <div class="mt-auto flex items-center justify-between gap-2">
                         <span class="font-bold text-lg">Rp{{ number_format($p->price, 0, ',', '.') }}</span>
                         <button type="button" class="add-btn btn btn-dark btn-sm disabled:opacity-50 disabled:cursor-not-allowed" @disabled($closed) @if ($closed) data-closed="1" @endif
                                 data-type="{{ $row['type'] }}" data-id="{{ $p->id }}" data-name="{{ $p->name }}"
-                                data-price="{{ (int) $p->price }}" data-tenant="{{ $p->tenant->name ?? '' }}"
-                                aria-label="{{ $closed ? $p->name.' — toko tutup, tidak bisa dipesan' : 'Tambah '.$p->name.' ke keranjang' }}">{{ $closed ? 'Tutup' : 'Tambah' }}</button>
+                                data-price="{{ (int) $p->price }}" data-tenant="{{ $p->tenant->name ?? '' }}" @if (isset($optionData[$row['type'].'-'.$p->id])) data-options="1" @endif
+                                aria-label="{{ $closed ? $p->name.' — toko tutup, tidak bisa dipesan' : (isset($optionData[$row['type'].'-'.$p->id]) ? 'Pilih opsi '.$p->name : 'Tambah '.$p->name.' ke keranjang') }}">{{ $closed ? 'Tutup' : (isset($optionData[$row['type'].'-'.$p->id]) ? 'Pilih' : 'Tambah') }}</button>
+                        <span class="opt-count hidden text-sm font-bold" data-oc="{{ $row['type'] }}-{{ $p->id }}" aria-live="polite"></span>
                         <div class="qty hidden items-center gap-2" data-key="{{ $row['type'] }}-{{ $p->id }}">
                             <button type="button" class="dec w-9 h-9 rounded-full bg-sage-mist font-bold" aria-label="Kurangi">−</button>
                             <span class="qty-n font-bold min-w-6 text-center" aria-live="polite">0</span>
@@ -93,6 +105,7 @@
         <div class="p-6">
             <p id="mm-tenant" class="text-xs font-semibold text-mauve-bark mb-1"></p>
             <h2 id="mm-name" class="font-sans font-bold text-2xl leading-snug" style="font-family:var(--font-sans);letter-spacing:0"></h2>
+            <p id="mm-kcal" class="text-sm font-semibold text-mauve-bark mt-1 num"></p>
             <p id="mm-desc" class="text-warm-gray mt-2 whitespace-pre-line"></p>
             <div class="mt-5 flex items-center justify-between gap-3">
                 <p id="mm-price" class="font-bold text-2xl"></p>
@@ -106,6 +119,32 @@
         </div>
     </div>
 </dialog>
+
+{{-- Options sheet: bottom sheet on phones, centred modal from sm up. Native modal <dialog>: focus is trapped, Esc closes, focus returns to the trigger. --}}
+<dialog id="opt-sheet" aria-labelledby="os-name" class="sheet-in m-auto max-sm:mb-0 w-[calc(100%-2rem)] max-sm:w-full max-w-md max-sm:max-w-none rounded-[20px] max-sm:rounded-b-none bg-white p-0 text-forest-shadow shadow-2xl backdrop:bg-black/50 max-h-[92dvh] max-sm:max-h-[92dvh] overflow-hidden open:flex open:flex-col">
+    <div class="relative shrink-0 flex gap-4 p-4 pr-16 border-b border-warm-sand/60">
+        <img id="os-img" src="" alt="" class="hidden w-20 h-20 rounded-xl object-cover shrink-0">
+        <div class="min-w-0">
+            <p id="os-tenant" class="text-xs font-semibold text-mauve-bark"></p>
+            <h2 id="os-name" class="font-sans font-bold text-xl leading-snug" style="font-family:var(--font-sans);letter-spacing:0"></h2>
+            <p id="os-kcal" class="text-sm font-semibold text-mauve-bark num"></p>
+            <p id="os-desc" class="text-sm text-warm-gray line-clamp-2"></p>
+        </div>
+        <button type="button" id="os-close" aria-label="Tutup" class="absolute top-3 right-3 grid place-items-center w-11 h-11 rounded-full hover:bg-sage-mist"><x-icon name="x" class="w-5 h-5" /></button>
+    </div>
+    <div id="os-groups" class="flex-1 min-h-0 overflow-y-auto p-4 space-y-5"></div>
+    <div class="shrink-0 border-t border-warm-sand/60 p-4 space-y-3 bg-white pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <div class="flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3" role="group" aria-label="Jumlah">
+                <button type="button" id="os-dec" class="w-11 h-11 rounded-full bg-sage-mist font-bold text-lg" aria-label="Kurangi jumlah">−</button>
+                <span id="os-n" class="font-bold min-w-6 text-center text-lg num">1</span>
+                <button type="button" id="os-inc" class="w-11 h-11 rounded-full bg-coffee-bean text-amber-50 font-bold text-lg" aria-label="Tambah jumlah">+</button>
+            </div>
+            <p class="text-right"><span class="block text-xs text-warm-gray">Total</span><span id="os-total" class="font-bold text-xl num" aria-live="polite"></span></p>
+        </div>
+        <button type="button" id="os-add" class="btn btn-primary w-full min-h-12 font-bold"></button>
+    </div>
+</dialog>
 @endsection
 
 @section('scripts')
@@ -113,11 +152,70 @@
 // cart survives navigating to other pages (sessionStorage = per browser tab)
 let cart = {};
 try { cart = JSON.parse(sessionStorage.getItem('njajan-cart')) || {}; } catch (e) {}
+const optionData = @json($optionData);
+const lineKey = (type, id, ids) => `${type}-${id}` + (ids && ids.length ? '-' + ids.join('.') : '');
 let activeCat = 'semua', activeTenant = @json(request('tenant') ?? 'semua');
 const rp = (n) => 'Rp' + n.toLocaleString('id-ID');
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => s.replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function optionLabel(picked) {
+    const by = new Map();
+    picked.forEach(([g, o]) => by.set(g.name, [...(by.get(g.name) || []), o.name]));
+    return [...by].map(([g, os]) => `${g}: ${os.join(', ')}`).join(' · ');
+}
+
+// ---- options sheet ----
+const sheet = $('#opt-sheet');
+let sh = null, shTrigger = null;
+const shPicked = () => sh.groups.flatMap((g) => sh.sel[g.id].map((id) => [g, g.options.find((o) => o.id === id)]));
+const shMissing = () => sh.groups.find((g) => g.required && !sh.sel[g.id].length);
+function openSheet(card) {
+    const btn = $('.add-btn', card), d = card.dataset;
+    sh = { d, groups: optionData[`${d.type}-${d.id}`], sel: {}, qty: 1, closed: d.closed === '1', base: +d.price };
+    sh.groups.forEach((g) => { sh.sel[g.id] = []; });
+    shTrigger = btn;
+    $('#os-name').textContent = d.name; $('#os-tenant').textContent = d.tenantName;
+    $('#os-kcal').textContent = d.kcal; $('#os-desc').textContent = d.desc || '';
+    $('#os-img').classList.toggle('hidden', !d.img); $('#os-img').src = d.img || '';
+    $('#os-groups').innerHTML = sh.groups.map((g) => {
+        const single = g.selection === 'single', nm = `og-${g.id}`, row = (type, val, label, delta, on) => `
+          <label class="flex items-center gap-3 min-h-11 rounded-lg border border-field-line px-3 py-2 cursor-pointer has-[:checked]:border-coffee-bean has-[:checked]:bg-amber-50 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-coffee-bean">
+            <input type="${type}" name="${nm}" value="${val}" ${on ? 'checked' : ''} class="w-5 h-5 accent-coffee-bean shrink-0">
+            <span class="flex-1">${esc(label)}</span><span class="text-sm font-semibold num text-warm-gray">${delta === null ? '' : delta ? '+' + rp(delta) : 'Gratis'}</span>
+          </label>`;
+        return `<fieldset class="space-y-1.5"><legend class="mb-1.5 w-full"><span class="font-bold">${esc(g.name)}</span>
+          <span class="ml-2 text-xs font-semibold ${g.required ? 'text-red-800' : 'text-warm-gray'}">${g.required ? 'Wajib' : 'Opsional'} · ${single ? 'Pilih satu' : 'Boleh banyak'}</span></legend>
+          ${single && !g.required ? row('radio', '', 'Tanpa ' + g.name.toLowerCase(), null, true) : ''}
+          ${g.options.map((o) => row(single ? 'radio' : 'checkbox', o.id, o.name, o.delta, false)).join('')}</fieldset>`;
+    }).join('');
+    syncSheet(); sheet.showModal();
+}
+function syncSheet() {
+    const unit = sh.base + shPicked().reduce((a, [, o]) => a + o.delta, 0), miss = shMissing(), btn = $('#os-add');
+    $('#os-n').textContent = sh.qty; $('#os-total').textContent = rp(unit * sh.qty);
+    btn.disabled = sh.closed || !!miss;
+    btn.textContent = sh.closed ? 'Toko tutup' : miss ? `Pilih ${miss.name} dulu` : `Tambah ke keranjang — ${rp(unit * sh.qty)}`;
+}
+$('#os-groups').addEventListener('change', (e) => {
+    const g = sh.groups.find((x) => `og-${x.id}` === e.target.name);
+    if (!g) return;
+    sh.sel[g.id] = g.selection === 'single' ? (e.target.value ? [+e.target.value] : []) : $$(`input[name="og-${g.id}"]:checked`, $('#os-groups')).map((i) => +i.value);
+    syncSheet();
+});
+$('#os-inc').addEventListener('click', () => { sh.qty = Math.min(99, sh.qty + 1); syncSheet(); });
+$('#os-dec').addEventListener('click', () => { sh.qty = Math.max(1, sh.qty - 1); syncSheet(); });
+$('#os-add').addEventListener('click', () => {
+    if (sh.closed || shMissing()) return;
+    const picked = shPicked(), ids = picked.map(([, o]) => o.id).sort((a, b) => a - b), key = lineKey(sh.d.type, sh.d.id, ids);
+    const info = { type: sh.d.type, id: +sh.d.id, name: sh.d.name, price: sh.base + picked.reduce((a, [, o]) => a + o.delta, 0), tenant: sh.d.tenantName, ids, label: optionLabel(picked) };
+    if (cart[key]) cart[key].qty = Math.min(99, cart[key].qty + sh.qty); else cart[key] = { ...info, qty: sh.qty };
+    sheet.close(); render();
+});
+$('#os-close').addEventListener('click', () => sheet.close());
+sheet.addEventListener('click', (e) => { if (e.target === sheet) sheet.close(); });
+sheet.addEventListener('close', () => { sh = null; shTrigger?.focus(); });
 
 function applyFilters() {
     let shown = 0;
@@ -154,6 +252,8 @@ modal.addEventListener('close', () => { modalCard = null; });
 $$('.item-card').forEach((c) => c.addEventListener('click', (e) => {
     if (e.target.closest('.add-btn, .qty')) return;
     const d = c.dataset;
+    if (optionData[`${d.type}-${d.id}`]) return openSheet(c);
+    $('#mm-kcal').textContent = d.kcal;
     $('#mm-name').textContent = d.name;
     $('#mm-tenant').textContent = d.tenantName;
     $('#mm-desc').textContent = d.desc || 'Belum ada deskripsi.';
@@ -174,6 +274,7 @@ function change(key, delta, info) {
 }
 $$('.add-btn').forEach((b) => b.addEventListener('click', () => {
     const d = b.dataset;
+    if (d.options) return openSheet(b.closest('.item-card'));
     change(`${d.type}-${d.id}`, 1, { type: d.type, id: +d.id, name: d.name, price: +d.price, tenant: d.tenant });
 }));
 $$('.qty').forEach((q) => {
@@ -188,7 +289,7 @@ function render() {
         total += it.price * it.qty; count += it.qty; byTenant[it.tenant] = 1;
         list.insertAdjacentHTML('beforeend', `
           <div class="flex items-start justify-between gap-3 text-sm">
-            <div><p class="font-bold">${esc(it.name)}</p><p class="text-xs text-warm-gray">${esc(it.tenant)} · ${rp(it.price)} × ${it.qty}</p></div>
+            <div><p class="font-bold">${esc(it.name)}</p>${it.label ? `<p class="text-xs text-warm-gray" data-line-options>${esc(it.label)}</p>` : ''}<p class="text-xs text-warm-gray">${esc(it.tenant)} · ${rp(it.price)} × ${it.qty}</p></div>
             <div class="flex items-center gap-1.5 shrink-0">
               <button type="button" data-k="${key}" data-d="-1" class="w-8 h-8 rounded-full bg-sage-mist font-bold" aria-label="Kurangi ${esc(it.name)}">−</button>
               <button type="button" data-k="${key}" data-d="1" class="w-8 h-8 rounded-full bg-coffee-bean text-amber-50 font-bold" aria-label="Tambah ${esc(it.name)}">+</button>
@@ -196,7 +297,12 @@ function render() {
           </div>`);
     });
     $$('#cart-items button').forEach((b) => b.addEventListener('click', () => change(b.dataset.k, +b.dataset.d)));
+    $$('.opt-count').forEach((el) => {
+        const n = Object.values(cart).filter((i) => i.ids && `${i.type}-${i.id}` === el.dataset.oc).reduce((a, i) => a + i.qty, 0);
+        el.textContent = n ? `${n} di keranjang` : ''; el.classList.toggle('hidden', !n);
+    });
     $$('.qty').forEach((q) => {
+        if (!q.dataset.key || q.closest('.item-card').querySelector('.add-btn').dataset.options) return;
         const it = cart[q.dataset.key], add = $(`.add-btn[data-type="${q.dataset.key.split('-')[0]}"][data-id="${q.dataset.key.split('-')[1]}"]`);
         q.classList.toggle('hidden', !it); q.classList.toggle('flex', !!it); add.classList.toggle('hidden', !!it);
         if (it) $('.qty-n', q).textContent = it.qty;
@@ -228,7 +334,7 @@ $('#checkout-btn').addEventListener('click', async () => {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Accept': 'application/json',
                        'X-CSRF-TOKEN': $('meta[name="csrf-token"]').content, 'X-Requested-With': 'XMLHttpRequest' },
-            body: JSON.stringify({ items: Object.values(cart).map((i) => ({ product_type: i.type, id: i.id, qty: i.qty })) }),
+            body: JSON.stringify({ items: Object.values(cart).map((i) => ({ product_type: i.type, id: i.id, qty: i.qty, ...(i.ids ? { options: i.ids } : {}) })) }),
         });
         const r = await res.json();
         if (!r.success) throw new Error(r.message || 'Terjadi kesalahan');
@@ -242,9 +348,18 @@ $('#checkout-btn').addEventListener('click', async () => {
 
 // drop saved items that are no longer on sale, refresh name/price from the live menu
 Object.keys(cart).forEach((key) => {
-    const [type, id] = key.split('-'), b = $(`.add-btn[data-type="${type}"][data-id="${id}"]`);
+    const it = cart[key], b = $(`.add-btn[data-type="${it.type}"][data-id="${it.id}"]`);
     if (!b) return void delete cart[key];
-    Object.assign(cart[key], { name: b.dataset.name, price: +b.dataset.price, tenant: b.dataset.tenant, closed: b.dataset.closed === '1' });
+    Object.assign(it, { name: b.dataset.name, price: +b.dataset.price, tenant: b.dataset.tenant, closed: b.dataset.closed === '1' });
+    if (it.ids) {
+        // re-validate saved option picks against the live menu (tenant may have edited options meanwhile)
+        const groups = optionData[`${it.type}-${it.id}`] || [], all = groups.flatMap((g) => g.options.map((o) => [g, o]));
+        const picked = it.ids.map((i) => all.find(([, o]) => o.id === i));
+        const ok = picked.every(Boolean) && groups.every((g) => !g.required || picked.some(([pg]) => pg === g)) && groups.every((g) => g.selection !== 'single' || picked.filter(([pg]) => pg === g).length <= 1);
+        if (!ok) return void delete cart[key];
+        it.price += picked.reduce((a, [, o]) => a + o.delta, 0);
+        it.label = optionLabel(picked);
+    }
 });
 applyFilters(); render();
 </script>

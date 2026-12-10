@@ -1,12 +1,17 @@
 <?php
 
+use App\Livewire\AdminOrders;
 use App\Livewire\TenantKasir;
+use App\Livewire\TenantOrders;
+use App\Livewire\TenantProducts;
 use App\Models\Makanan;
 use App\Models\Minuman;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\ProductOption;
 use App\Models\ProductOptionGroup;
+use App\Models\Tenant;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Events\TransactionBeginning;
 use Illuminate\Support\Facades\Event;
 use Livewire\Livewire;
@@ -217,12 +222,6 @@ test('kasir: tidak bisa memakai opsi produk tenant lain', function () {
 
 // --- tenant builder (TenantProducts) -------------------------------------------
 
-use App\Livewire\AdminOrders;
-use App\Livewire\TenantOrders;
-use App\Livewire\TenantProducts;
-use App\Models\Tenant;
-use Illuminate\Database\Eloquent\ModelNotFoundException;
-
 function builder($kasir)
 {
     return Livewire::actingAs($kasir)->test(TenantProducts::class);
@@ -379,4 +378,24 @@ test('menu lama tanpa kalori: form kosong dan wajib diisi sebelum simpan', funct
     $c->call('save')->assertHasErrors('calories');
     $c->set('calories', '320')->call('save')->assertHasNoErrors();
     expect($legacy->fresh()->calories)->toBe(320);
+});
+
+test('/order: produk dengan opsi membuka sheet (data opsi + kalori), produk biasa tetap Tambah', function () {
+    [$tenant, $tea] = optionProduct();
+    makeMakanan($tenant, ['name' => 'Roti Bakar', 'calories' => null]);
+
+    $this->actingAs(makeUser())->get('/order')
+        ->assertOk()
+        ->assertSee('data-options="1"', false)
+        ->assertSee('450 kkal')->assertSee('— kkal')
+        ->assertSee('Boba banyak')->assertSee('id="opt-sheet"', false);
+});
+
+test('kasir: produk membawa grup opsi + kalori untuk sheet', function () {
+    [$tenant, $tea] = optionProduct();
+
+    $products = Livewire::actingAs(makeKasir($tenant))->test(TenantKasir::class)->assertSee('id="kopt-t"', false)->instance()->products();
+
+    expect($products[0]['calories'])->toBe(450)
+        ->and($products[0]['groups'][0]['options'][1])->toBe(['id' => $products[0]['groups'][0]['options'][1]['id'], 'name' => 'Besar', 'delta' => 3000]);
 });

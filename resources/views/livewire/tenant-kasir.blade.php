@@ -18,12 +18,34 @@
         method: 'cash', cash: 0, qrisOk: false, sheet: false, confirm: false, toast: '',
         get shown() { return this.items.filter(p => (this.cat === 'Semua' || p.cat === this.cat) && p.name.toLowerCase().includes(this.q.toLowerCase())) },
         get cats() { return ['Semua', ...['Makanan', 'Jajanan', 'Minuman'].filter(c => this.items.some(p => p.cat === c))] },
-        qty(p) { return this.cart.find(l => l.key === p.key)?.qty || 0 },
+        qty(p) { return this.cart.filter(l => l.pk === p.key).reduce((a, l) => a + l.qty, 0) },
+        tap(p) { if (!p.available) return; p.groups.length ? this.openOpts(p) : this.add(p) },
         add(p) {
             if (!p.available) return;
             const l = this.cart.find(l => l.key === p.key);
-            if (l) { if (l.qty < 99) l.qty++ } else this.cart.push({ key: p.key, type: p.type, id: p.id, name: p.name, price: p.price, qty: 1 });
+            if (l) { if (l.qty < 99) l.qty++ } else this.cart.push({ key: p.key, pk: p.key, type: p.type, id: p.id, name: p.name, price: p.price, qty: 1, ids: [], label: '' });
             this.pop(this.$refs.count); this.pop(this.$refs.countBar);
+        },
+        // ---- options sheet (display-only prices; the server re-prices from the DB) ----
+        opt: null,
+        openOpts(p) { const sel = {}; p.groups.forEach(g => sel[g.id] = []); this.opt = { p, sel, qty: 1 } },
+        closeOpts() { this.opt = null },
+        pick(g, id) {
+            const s = this.opt.sel;
+            if (g.selection === 'single') s[g.id] = id ? [id] : [];
+            else s[g.id] = s[g.id].includes(id) ? s[g.id].filter(x => x !== id) : [...s[g.id], id];
+        },
+        get optPicked() { return this.opt ? this.opt.p.groups.flatMap(g => this.opt.sel[g.id].map(id => [g, g.options.find(o => o.id === id)])) : [] },
+        get optMissing() { return this.opt?.p.groups.find(g => g.required && !this.opt.sel[g.id].length) },
+        get optUnit() { return this.opt ? this.opt.p.price + this.optPicked.reduce((a, [, o]) => a + o.delta, 0) : 0 },
+        get optLabel() { const by = new Map(); this.optPicked.forEach(([g, o]) => by.set(g.name, [...(by.get(g.name) || []), o.name])); return [...by].map(([g, os]) => g + ': ' + os.join(', ')).join(' · ') },
+        addOpt() {
+            if (this.optMissing) return;
+            const p = this.opt.p, ids = this.optPicked.map(([, o]) => o.id).sort((a, b) => a - b), key = p.key + '|' + ids.join('.');
+            const l = this.cart.find(l => l.key === key);
+            if (l) l.qty = Math.min(99, l.qty + this.opt.qty);
+            else this.cart.push({ key, pk: p.key, type: p.type, id: p.id, name: p.name, price: this.optUnit, qty: this.opt.qty, ids, label: this.optLabel });
+            this.closeOpts(); this.pop(this.$refs.count); this.pop(this.$refs.countBar);
         },
         inc(l) { if (l.qty < 99) l.qty++ },
         dec(l) { if (l.qty > 1) l.qty--; else { this.cart = this.cart.filter(x => x !== l); this.flash(l.name + ' dihapus dari pesanan.') } },
@@ -40,7 +62,7 @@
         },
         setCash(v) { this.cash = Math.min(parseInt(String(v).replace(/\D/g, '')) || 0, 100000000) },
         submit() {
-            this.$wire.cart = this.cart.map(l => ({ type: l.type, id: l.id, qty: l.qty }));
+            this.$wire.cart = this.cart.map(l => ({ type: l.type, id: l.id, qty: l.qty, options: l.ids || [] }));
             this.$wire.customerName = this.cust;
             this.$wire.customerPhone = this.phone;
             this.$wire.method = this.method;
@@ -82,12 +104,13 @@
                         <button type="button"
                                 class="relative w-full h-full min-h-[132px] text-left card p-3 flex flex-col gap-1 transition active:scale-[.97] disabled:active:scale-100 disabled:cursor-not-allowed"
                                 :class="qty(p) ? 'ring-2 ring-coffee-bean border-coffee-bean bg-amber-50/60' : 'hover:border-mauve-bark'"
-                                :disabled="!p.available" @click="add(p)"
-                                :aria-label="p.name + ', ' + rp(p.price) + (p.available ? (qty(p) ? ', ' + qty(p) + ' di keranjang. Ketuk untuk tambah satu' : '. Ketuk untuk tambah') : ', habis')">
+                                :disabled="!p.available" @click="tap(p)"
+                                :aria-label="p.name + ', ' + rp(p.price) + (p.available ? (qty(p) ? ', ' + qty(p) + ' di keranjang. Ketuk untuk tambah satu' : (p.groups.length ? '. Ketuk untuk pilih opsi' : '. Ketuk untuk tambah')) : ', habis') + (p.calories === null ? '' : ', ' + p.calories + ' kkal')">
                             <template x-if="p.img"><img :src="p.img" alt="" loading="lazy" class="w-14 h-14 rounded-lg object-cover" :class="!p.available && 'grayscale opacity-40'"></template>
                             <template x-if="!p.img"><span class="w-14 h-14 rounded-lg bg-sage-mist grid place-items-center text-xl font-bold text-mauve-bark" aria-hidden="true" x-text="p.name.charAt(0)"></span></template>
                             <span class="font-semibold leading-snug mt-1" :class="!p.available && 'text-warm-gray'" x-text="p.name"></span>
                             <span class="mt-auto font-bold num" :class="!p.available && 'text-warm-gray line-through'" x-text="rp(p.price)"></span>
+                            <span class="text-xs text-warm-gray num" x-text="(p.calories === null ? '— kkal' : p.calories + ' kkal') + (p.groups.length ? ' · opsi' : '')"></span>
                             <span x-show="qty(p)" class="absolute top-2 right-2 min-w-8 h-8 px-2 grid place-items-center rounded-full bg-coffee-bean text-amber-50 font-bold num" x-text="qty(p)"></span>
                             <span x-show="!p.available" class="absolute top-2 right-2 badge bg-gray-100 text-warm-gray">Habis</span>
                         </button>
@@ -120,7 +143,7 @@
                 <ul x-show="cart.length" x-cloak class="divide-y divide-warm-sand/40" aria-live="polite">
                     <template x-for="l in cart" :key="l.key">
                         <li class="px-4 py-2.5 flex items-center gap-3">
-                            <div class="flex-1 min-w-0"><p class="font-semibold truncate" x-text="l.name"></p><p class="text-sm text-warm-gray num" x-text="rp(l.price) + ' × ' + l.qty + ' = ' + rp(l.price * l.qty)"></p></div>
+                            <div class="flex-1 min-w-0"><p class="font-semibold truncate" x-text="l.name"></p><p x-show="l.label" class="text-xs text-warm-gray" x-text="l.label" data-line-options></p><p class="text-sm text-warm-gray num" x-text="rp(l.price) + ' × ' + l.qty + ' = ' + rp(l.price * l.qty)"></p></div>
                             <div class="flex items-center rounded-xl border border-field-line" role="group" :aria-label="'Jumlah ' + l.name">
                                 <button type="button" class="grid place-items-center w-11 h-11 rounded-l-xl hover:bg-sage-mist" :class="l.qty === 1 && 'text-red-700'" @click="dec(l)" :aria-label="l.qty === 1 ? 'Hapus ' + l.name : 'Kurangi ' + l.name">
                                     <svg x-show="l.qty > 1" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>
@@ -214,6 +237,51 @@
             <span class="font-bold num text-lg" x-text="rp(total)"></span>
             <span class="font-bold">Bayar ›</span>
         </button>
+    </div>
+
+    {{-- Options sheet --}}
+    <div x-show="opt" x-cloak class="fixed inset-0 z-[62] grid place-items-end sm:place-items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="kopt-t" @keydown.escape.window="closeOpts()">
+        <div class="absolute inset-0 bg-coffee-bean/60" @click="closeOpts()"></div>
+        <div class="sheet-in relative bg-white w-full sm:max-w-md max-h-[92dvh] flex flex-col rounded-t-2xl sm:rounded-2xl overflow-hidden" x-trap.noscroll="!!opt">
+            <div class="shrink-0 flex items-start gap-3 p-4 pr-3 border-b border-warm-sand/60">
+                <div class="flex-1 min-w-0">
+                    <h2 id="kopt-t" class="text-xl leading-snug" x-text="opt?.p.name"></h2>
+                    <p class="text-sm font-semibold text-mauve-bark num" x-text="opt && (opt.p.calories === null ? '— kkal' : opt.p.calories + ' kkal') + ' · ' + rp(opt.p.price)"></p>
+                </div>
+                <button type="button" class="grid place-items-center w-11 h-11 rounded-lg hover:bg-sage-mist" @click="closeOpts()" aria-label="Tutup"><x-icon name="x" /></button>
+            </div>
+            <div class="flex-1 min-h-0 overflow-y-auto p-4 space-y-5">
+                <template x-for="g in (opt ? opt.p.groups : [])" :key="g.id">
+                    <fieldset class="space-y-1.5">
+                        <legend class="mb-1.5 w-full"><span class="font-bold" x-text="g.name"></span> <span class="ml-2 text-xs font-semibold" :class="g.required ? 'text-red-800' : 'text-warm-gray'" x-text="(g.required ? 'Wajib' : 'Opsional') + ' · ' + (g.selection === 'single' ? 'Pilih satu' : 'Boleh banyak')"></span></legend>
+                        <template x-if="g.selection === 'single' && !g.required">
+                            <label class="flex items-center gap-3 min-h-11 rounded-lg border border-field-line px-3 py-2 cursor-pointer has-[:checked]:border-coffee-bean has-[:checked]:bg-amber-50 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-coffee-bean">
+                                <input type="radio" :name="'kog' + g.id" class="w-5 h-5 accent-coffee-bean shrink-0" :checked="!opt.sel[g.id].length" @change="pick(g, 0)">
+                                <span class="flex-1" x-text="'Tanpa ' + g.name.toLowerCase()"></span>
+                            </label>
+                        </template>
+                        <template x-for="o in g.options" :key="o.id">
+                            <label class="flex items-center gap-3 min-h-11 rounded-lg border border-field-line px-3 py-2 cursor-pointer has-[:checked]:border-coffee-bean has-[:checked]:bg-amber-50 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-coffee-bean">
+                                <input :type="g.selection === 'single' ? 'radio' : 'checkbox'" :name="'kog' + g.id" class="w-5 h-5 accent-coffee-bean shrink-0" :checked="opt.sel[g.id].includes(o.id)" @change="pick(g, o.id)">
+                                <span class="flex-1" x-text="o.name"></span>
+                                <span class="text-sm font-semibold num text-warm-gray" x-text="o.delta ? '+' + rp(o.delta) : 'Gratis'"></span>
+                            </label>
+                        </template>
+                    </fieldset>
+                </template>
+            </div>
+            <div class="shrink-0 border-t border-warm-sand/60 p-4 space-y-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+                <div class="flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-3" role="group" aria-label="Jumlah">
+                        <button type="button" class="w-11 h-11 rounded-full bg-sage-mist font-bold text-lg" aria-label="Kurangi jumlah" @click="opt.qty = Math.max(1, opt.qty - 1)">−</button>
+                        <span class="font-bold min-w-6 text-center text-lg num" x-text="opt?.qty"></span>
+                        <button type="button" class="w-11 h-11 rounded-full bg-coffee-bean text-amber-50 font-bold text-lg" aria-label="Tambah jumlah" @click="opt.qty = Math.min(99, opt.qty + 1)">+</button>
+                    </div>
+                    <p class="text-right"><span class="block text-xs text-warm-gray">Total</span><span class="font-bold text-xl num" aria-live="polite" x-text="rp(optUnit * (opt?.qty || 0))"></span></p>
+                </div>
+                <button type="button" class="btn btn-primary w-full min-h-14 font-bold" :disabled="!!optMissing" @click="addOpt()" x-text="optMissing ? 'Pilih ' + optMissing.name + ' dulu' : 'Tambah ke pesanan — ' + rp(optUnit * opt.qty)"></button>
+            </div>
+        </div>
     </div>
 
     {{-- Confirm --}}

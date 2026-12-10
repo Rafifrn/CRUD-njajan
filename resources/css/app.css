@@ -64,6 +64,10 @@
 
 [x-cloak] { display: none !important; }
 
+/* ---- Options sheet: slides up from the bottom on phones (neutralised by the reduced-motion reset above) ---- */
+@keyframes sheet-up { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (max-width: 639px) { .sheet-in[open] { animation: sheet-up .22s ease-out; } }
+
 /* ---- Kasir micro-interactions (neutralised by the prefers-reduced-motion reset above) ---- */
 @keyframes kasir-pop { 0% { transform: scale(.6); } 60% { transform: scale(1.15); } 100% { transform: scale(1); } }
 @keyframes kasir-shake { 0%, 100% { transform: none; } 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }

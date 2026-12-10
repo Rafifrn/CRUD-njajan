@@ -108,12 +108,17 @@ class TenantKasir extends Component
             'price' => (int) round((float) $p->price),
             'cat' => $cat,
             'available' => (bool) $p->is_available && $p->price !== null,
+            'calories' => $p->calories,
+            'groups' => $p->optionGroups->filter(fn ($g) => $g->options->isNotEmpty())->map(fn ($g) => [
+                'id' => $g->id, 'name' => $g->name, 'selection' => $g->selection, 'required' => (bool) $g->is_required,
+                'options' => $g->options->map(fn ($o) => ['id' => $o->id, 'name' => $o->name, 'delta' => (int) $o->price_delta])->values()->all(),
+            ])->values()->all(),
             'img' => $p->image ? (str_starts_with($p->image, 'http') ? $p->image : asset('storage/'.$p->image)) : null,
         ];
 
-        return Makanan::where('tenant_id', $tid)->orderBy('name')->get()
+        return Makanan::with('optionGroups.options')->where('tenant_id', $tid)->orderBy('name')->get()
             ->map(fn ($p) => $map($p, 'makanan', $p->category === 'jajanan' ? 'Jajanan' : 'Makanan'))
-            ->concat(Minuman::where('tenant_id', $tid)->orderBy('name')->get()->map(fn ($p) => $map($p, 'minuman', 'Minuman')))
+            ->concat(Minuman::with('optionGroups.options')->where('tenant_id', $tid)->orderBy('name')->get()->map(fn ($p) => $map($p, 'minuman', 'Minuman')))
             ->values()->all();
     }
 

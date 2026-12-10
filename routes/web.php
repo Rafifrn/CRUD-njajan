@@ -51,8 +51,8 @@ Route::middleware(['auth'])->group(function () {
 
     // ORDER: etalase semua makanan & minuman + filter
     Route::get('/order', function () {
-        $makanans = Makanan::with('tenant')->orderable()->get();
-        $minumans = Minuman::with('tenant')->orderable()->get();
+        $makanans = Makanan::with('tenant', 'optionGroups.options')->orderable()->get();
+        $minumans = Minuman::with('tenant', 'optionGroups.options')->orderable()->get();
         $tenants = Tenant::where('is_active', true)->get();
 
         return view('user.order', compact('makanans', 'minumans', 'tenants'));
