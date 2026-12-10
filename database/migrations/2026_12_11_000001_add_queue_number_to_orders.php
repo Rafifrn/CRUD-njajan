@@ -25,7 +25,8 @@ return new class extends Migration
             // MySQL needs an index on the tenant_id FK before the composite that serves it is dropped (error 1553)
             $table->index('tenant_id', 'orders_tenant_id_queue_idx');
             $table->dropUnique('orders_tenant_queue_unique');
-            $table->dropColumn(['queue_date', 'queue_number']);
         });
+        // separate statement batch: sqlite rebuilds the table on dropColumn and would re-create the index twice
+        Schema::table('orders', fn (Blueprint $table) => $table->dropColumn(['queue_date', 'queue_number']));
     }
 };
