@@ -4,6 +4,7 @@
 // It is this page's poll source: after every poll it emits `njajan:orders`, and toaster.js turns changes into toasts
 // and the one screen-reader announcement (so nothing is announced twice).
 import { animate } from 'motion/mini';
+import { leave } from './leave.js';
 
 const main = document.querySelector('main[data-live]');
 const INTERVAL = 8000;
@@ -52,7 +53,20 @@ function refocus(oldCard, newCard) {
     if (href) newCard.querySelector(`[href="${CSS.escape(href)}"]`)?.focus();
 }
 
+// A card missing from the server's page = the order completed (or was removed): collapse it, no toast, then sync the rest.
+// The page itself is the single source: /pesanan/status is only polled where there is no live <main> (e.g. /home).
 function update(nextMain) {
+    const after = cardsIn(nextMain);
+    const gone = [...cardsIn(main)].filter(([id]) => !after.has(id)).map(([, el]) => el);
+    const added = [...after.keys()].some((id) => !cardsIn(main).has(id));
+    if (gone.length && !added) {
+        Promise.all(gone.map(leave)).then(() => apply(nextMain));
+        return;
+    }
+    apply(nextMain);
+}
+
+function apply(nextMain) {
     const before = cardsIn(main);
     const after = cardsIn(nextMain);
     const changes = [];
@@ -62,7 +76,7 @@ function update(nextMain) {
         if (from && from !== to && ANIMATED.includes(to)) changes.push({ id, from, to });
     }
 
-    const sameCards = before.size === after.size && [...before.keys()].join() === [...after.keys()].join();
+    const sameCards = before.size > 0 && before.size === after.size && [...before.keys()].join() === [...after.keys()].join();
     if (sameCards) {
         for (const [id, next] of after) {
             const html = next.outerHTML;
