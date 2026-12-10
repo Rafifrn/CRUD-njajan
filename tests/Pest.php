@@ -1,5 +1,9 @@
 <?php
 
+use App\Models\Makanan;
+use App\Models\Minuman;
+use App\Models\Tenant;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -44,7 +48,47 @@ expect()->extend('toBeOne', function () {
 |
 */
 
-function something()
+function makeUser(string $role = 'user', array $attrs = []): User
 {
-    // ..
+    return User::factory()->create([
+        'phone' => '08'.fake()->unique()->numerify('##########'),
+        'role' => $role,
+    ] + $attrs);
+}
+
+function makeTenant(bool $active = true): Tenant
+{
+    return Tenant::create([
+        'name' => 'Toko '.fake()->unique()->word(),
+        'slug' => 'toko-'.fake()->unique()->slug(2),
+        'is_active' => $active,
+    ]);
+}
+
+function makeKasir(?Tenant $tenant = null): User
+{
+    return makeUser('tenant', ['tenant_id' => ($tenant ?? makeTenant())->id]);
+}
+
+function makeMakanan(?Tenant $tenant, array $attrs = []): Makanan
+{
+    return Makanan::create($attrs + [
+        'name' => 'Menu '.fake()->unique()->word(),
+        'slug' => 'menu-'.fake()->unique()->slug(2),
+        'price' => 15000,
+        'tenant_id' => $tenant?->id,
+        'is_available' => true,
+        'category' => 'makanan',
+    ]);
+}
+
+function makeMinuman(?Tenant $tenant, array $attrs = []): Minuman
+{
+    return Minuman::create($attrs + [
+        'name' => 'Minum '.fake()->unique()->word(),
+        'slug' => 'minum-'.fake()->unique()->slug(2),
+        'price' => 5000,
+        'tenant_id' => $tenant?->id,
+        'is_available' => true,
+    ]);
 }
