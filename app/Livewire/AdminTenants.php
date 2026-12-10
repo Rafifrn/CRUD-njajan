@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Livewire\Concerns\AuthorizesAdmin;
 use App\Models\Tenant;
 use App\Services\SquareImage;
 use Illuminate\Support\Str;
@@ -10,7 +11,7 @@ use Livewire\WithFileUploads;
 
 class AdminTenants extends Component
 {
-    use WithFileUploads;
+    use AuthorizesAdmin, WithFileUploads;
 
     public ?int $editId = null;
 

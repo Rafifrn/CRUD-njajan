@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Livewire\Concerns\AuthorizesTenant;
 use App\Models\Order;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
@@ -9,6 +10,8 @@ use Livewire\Component;
 
 class TenantOrders extends Component
 {
+    use AuthorizesTenant;
+
     public string $tab = 'aktif'; // aktif | nonaktif
 
     public string $tanggal;

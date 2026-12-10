@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Livewire\Concerns\AuthorizesAdmin;
 use App\Models\Order;
 use App\Models\Tenant;
 use Livewire\Attributes\Computed;
@@ -10,7 +11,7 @@ use Livewire\WithPagination;
 
 class AdminOrders extends Component
 {
-    use WithPagination;
+    use AuthorizesAdmin, WithPagination;
 
     public string $search = '';
 
@@ -50,10 +51,10 @@ class AdminOrders extends Component
     public function render()
     {
         $orders = Order::with(['user', 'tenant', 'orderItems'])
-            ->when($this->search, function ($q) {
-                $q->where('kode', 'like', "%{$this->search}%")
-                    ->orWhereHas('user', fn ($u) => $u->where('name', 'like', "%{$this->search}%"));
-            })
+            // grouped so the OR cannot escape the status/tenant filters below
+            ->when($this->search, fn ($q) => $q->where(fn ($q) => $q
+                ->where('kode', 'like', "%{$this->search}%")
+                ->orWhereHas('user', fn ($u) => $u->where('name', 'like', "%{$this->search}%"))))
             ->when($this->filterStatus !== 'semua', fn ($q) => $q->where('status', $this->filterStatus))
             ->when($this->filterTenant !== 'semua', fn ($q) => $q->whereHas('tenant', fn ($t) => $t->where('slug', $this->filterTenant)))
             ->orderByDesc('order_date')

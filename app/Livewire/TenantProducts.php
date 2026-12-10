@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Livewire\Concerns\AuthorizesTenant;
 use App\Models\Makanan;
 use App\Models\Minuman;
 use App\Services\SquareImage;
@@ -13,7 +14,7 @@ use Livewire\WithFileUploads;
 
 class TenantProducts extends Component
 {
-    use WithFileUploads;
+    use AuthorizesTenant, WithFileUploads;
 
     public string $filter = 'semua'; // semua | makanan | jajanan | minuman
 

@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Livewire\Concerns\AuthorizesAdmin;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
@@ -11,7 +12,7 @@ use Livewire\WithPagination;
 
 class AdminUsers extends Component
 {
-    use WithPagination;
+    use AuthorizesAdmin, WithPagination;
 
     public string $search = '';
 

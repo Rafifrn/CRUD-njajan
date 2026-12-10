@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Livewire\Concerns\AuthorizesAdmin;
 use App\Models\Makanan;
 use App\Models\Minuman;
 use App\Models\Order;
@@ -12,6 +13,8 @@ use Livewire\Component;
 
 class AdminDashboard extends Component
 {
+    use AuthorizesAdmin;
+
     #[Computed]
     public function stats(): array
     {
