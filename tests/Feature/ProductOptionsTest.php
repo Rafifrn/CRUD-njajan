@@ -380,15 +380,18 @@ test('menu lama tanpa kalori: form kosong dan wajib diisi sebelum simpan', funct
     expect($legacy->fresh()->calories)->toBe(320);
 });
 
-test('/order: produk dengan opsi membuka sheet (data opsi + kalori), produk biasa tetap Tambah', function () {
+test('/order: produk dengan opsi membuka sheet (flag + kalori; opsi dimuat lewat endpoint), produk biasa tetap Tambah', function () {
     [$tenant, $tea] = optionProduct();
     makeMakanan($tenant, ['name' => 'Roti Bakar', 'calories' => null]);
+    $u = makeUser();
 
-    $this->actingAs(makeUser())->get('/order')
+    $this->actingAs($u)->get('/order')
         ->assertOk()
         ->assertSee('data-options="1"', false)
         ->assertSee('450 kkal')->assertSee('— kkal')
-        ->assertSee('Boba banyak')->assertSee('id="opt-sheet"', false);
+        ->assertDontSee('Boba banyak')->assertSee('id="opt-sheet"', false);
+
+    $this->actingAs($u)->getJson("/item/minuman/{$tea->id}/options")->assertOk()->assertSee('Boba banyak');
 });
 
 test('kasir: produk membawa grup opsi + kalori untuk sheet', function () {

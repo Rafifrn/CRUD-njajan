@@ -5,15 +5,8 @@
 @php
     $items = collect($makanans)->map(fn ($m) => ['type' => 'makanan', 'cat' => strtolower($m->category ?? 'makanan'), 'm' => $m])
         ->concat(collect($minumans)->map(fn ($m) => ['type' => 'minuman', 'cat' => 'minuman', 'm' => $m]));
-    // option groups per product ("type-id" => groups) for the options sheet; prices here are display only, checkout re-prices from the DB
-    $optionData = [];
-    foreach ($items as $row) {
-        $groups = $row['m']->optionGroups->filter(fn ($g) => $g->options->isNotEmpty())->map(fn ($g) => [
-            'id' => $g->id, 'name' => $g->name, 'selection' => $g->selection, 'required' => (bool) $g->is_required,
-            'options' => $g->options->map(fn ($o) => ['id' => $o->id, 'name' => $o->name, 'delta' => (int) $o->price_delta])->values(),
-        ])->values();
-        if ($groups->isNotEmpty()) { $optionData[$row['type'].'-'.$row['m']->id] = $groups; }
-    }
+    // options are loaded per product on tap (GET /item/{type}/{id}/options); here only the has_options flag
+    $hasOpts = fn ($p) => (bool) $p->has_options;
     $kcal = fn ($p) => $p->calories === null ? '— kkal' : number_format($p->calories, 0, ',', '.').' kkal';
 @endphp
 
@@ -40,13 +33,14 @@
     <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5" id="items">
         @foreach ($items as $row)
             @php $p = $row['m']; $closed = ! ($p->tenant?->isOpenNow() ?? true); $img = $p->image ? (str_starts_with($p->image, 'http') ? $p->image : asset('storage/'.$p->image)) : null; @endphp
-            <article class="item-card card overflow-hidden flex flex-col cursor-pointer hover:shadow-lg transition-shadow duration-200 {{ $closed ? 'opacity-60' : '' }}"
+            <article class="item-card card overflow-hidden flex flex-col cursor-pointer hover:shadow-lg transition-shadow duration-200"
                      data-category="{{ $row['cat'] }}" data-tenant="{{ $p->tenant->slug ?? '' }}"
                      data-name="{{ $p->name }}" data-desc="{{ $p->description }}" data-tenant-name="{{ $p->tenant->name ?? 'Tenant' }}" data-price="{{ (int) $p->price }}" data-img="{{ $img }}" data-kcal="{{ $kcal($p) }}" data-type="{{ $row['type'] }}" data-id="{{ $p->id }}" @if ($closed) data-closed="1" @endif>
                 <div class="h-44 bg-sage-mist overflow-hidden relative">
                     @if ($closed)<span class="absolute top-2 left-2 badge bg-red-100 text-red-800 shadow">{{ ($p->tenant->is_temporarily_closed) ? 'Tutup sementara' : 'Tutup · '.$p->tenant->nextOpeningLabel() }}</span>@endif
+                    {{-- closed shop: dim only the photo; the "Tutup" badge keeps full contrast (WCAG 1.4.3) --}}
                     @if ($img)
-                        <img src="{{ $img }}" alt="{{ $p->name }}" loading="lazy" class="w-full h-full object-cover">
+                        <img src="{{ $img }}" alt="{{ $p->name }}" loading="lazy" class="w-full h-full object-cover {{ $closed ? 'opacity-60' : '' }}">
                     @else
                         <div class="w-full h-full flex items-center justify-center text-warm-gray"><x-icon name="image" class="w-10 h-10" /></div>
                     @endif
@@ -55,13 +49,13 @@
                     <h2 class="font-sans font-bold text-lg leading-snug" style="font-family:var(--font-sans);letter-spacing:0"><button type="button" class="text-left">{{ $p->name }}</button></h2>
                     <p class="text-xs font-semibold text-mauve-bark mb-1">{{ $p->tenant->name ?? 'Tenant' }}</p>
                     <p class="text-sm text-warm-gray line-clamp-2 mb-1">{{ $p->description }}</p>
-                    <p class="text-xs font-semibold text-mauve-bark mb-3 num">{{ $kcal($p) }}@if (isset($optionData[$row['type'].'-'.$p->id])) · <span class="font-normal">Ada pilihan opsi</span>@endif</p>
+                    <p class="text-xs font-semibold text-mauve-bark mb-3 num">{{ $kcal($p) }}@if ($hasOpts($p)) · <span class="font-normal">Ada pilihan opsi</span>@endif</p>
                     <div class="mt-auto flex items-center justify-between gap-2">
                         <span class="font-bold text-lg">Rp{{ number_format($p->price, 0, ',', '.') }}</span>
                         <button type="button" class="add-btn btn btn-dark btn-sm disabled:opacity-50 disabled:cursor-not-allowed" @disabled($closed) @if ($closed) data-closed="1" @endif
                                 data-type="{{ $row['type'] }}" data-id="{{ $p->id }}" data-name="{{ $p->name }}"
-                                data-price="{{ (int) $p->price }}" data-tenant="{{ $p->tenant->name ?? '' }}" @if (isset($optionData[$row['type'].'-'.$p->id])) data-options="1" @endif
-                                aria-label="{{ $closed ? $p->name.' — toko tutup, tidak bisa dipesan' : (isset($optionData[$row['type'].'-'.$p->id]) ? 'Pilih opsi '.$p->name : 'Tambah '.$p->name.' ke keranjang') }}">{{ $closed ? 'Tutup' : (isset($optionData[$row['type'].'-'.$p->id]) ? 'Pilih' : 'Tambah') }}</button>
+                                data-price="{{ (int) $p->price }}" data-tenant="{{ $p->tenant->name ?? '' }}" @if ($hasOpts($p)) data-options="1" @endif
+                                aria-label="{{ $closed ? $p->name.' — toko tutup, tidak bisa dipesan' : ($hasOpts($p) ? 'Pilih opsi '.$p->name : 'Tambah '.$p->name.' ke keranjang') }}">{{ $closed ? 'Tutup' : ($hasOpts($p) ? 'Pilih' : 'Tambah') }}</button>
                         <span class="opt-count hidden text-sm font-bold" data-oc="{{ $row['type'] }}-{{ $p->id }}" aria-live="polite"></span>
                         <div class="qty hidden items-center gap-2" data-key="{{ $row['type'] }}-{{ $p->id }}">
                             <button type="button" class="dec w-9 h-9 rounded-full bg-sage-mist font-bold" aria-label="Kurangi">−</button>
@@ -152,7 +146,15 @@
 // cart survives navigating to other pages (sessionStorage = per browser tab)
 let cart = {};
 try { cart = JSON.parse(sessionStorage.getItem('njajan-cart')) || {}; } catch (e) {}
-const optionData = @json($optionData);
+const optionData = {}; // "type-id" => groups, filled lazily from GET /item/{type}/{id}/options (display only; checkout re-prices from the DB)
+const optionReq = {};
+function loadGroups(type, id) {
+    const k = `${type}-${id}`;
+    if (optionData[k]) return Promise.resolve(optionData[k]);
+    return optionReq[k] ??= fetch(`/item/${type}/${id}/options`, { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' })
+        .then((r) => { if (r.status === 404) return []; if (!r.ok) throw new Error('options ' + r.status); return r.json().then((j) => j.groups); })
+        .then((g) => (optionData[k] = g), (e) => { delete optionReq[k]; throw e; });
+}
 const lineKey = (type, id, ids) => `${type}-${id}` + (ids && ids.length ? '-' + ids.join('.') : '');
 let activeCat = 'semua', activeTenant = @json(request('tenant') ?? 'semua');
 const rp = (n) => 'Rp' + n.toLocaleString('id-ID');
@@ -173,12 +175,27 @@ const shPicked = () => sh.groups.flatMap((g) => sh.sel[g.id].map((id) => [g, g.o
 const shMissing = () => sh.groups.find((g) => g.required && !sh.sel[g.id].length);
 function openSheet(card) {
     const btn = $('.add-btn', card), d = card.dataset;
-    sh = { d, groups: optionData[`${d.type}-${d.id}`], sel: {}, qty: 1, closed: d.closed === '1', base: +d.price };
-    sh.groups.forEach((g) => { sh.sel[g.id] = []; });
+    const cur = sh = { d, groups: [], sel: {}, qty: 1, closed: d.closed === '1', base: +d.price, loading: true };
     shTrigger = btn;
     $('#os-name').textContent = d.name; $('#os-tenant').textContent = d.tenantName;
     $('#os-kcal').textContent = d.kcal; $('#os-desc').textContent = d.desc || '';
     $('#os-img').classList.toggle('hidden', !d.img); $('#os-img').src = d.img || '';
+    const note = (t) => { $('#os-groups').innerHTML = `<p class="py-6 text-center text-sm text-warm-gray" role="status">${t}</p>`; };
+    note('Memuat pilihan…'); $('#os-groups').setAttribute('aria-busy', 'true');
+    syncSheet(); sheet.showModal();
+    loadGroups(d.type, d.id).then((groups) => {
+        if (sh !== cur) return; // sheet was closed / reopened meanwhile
+        cur.groups = groups; cur.loading = false; $('#os-groups').removeAttribute('aria-busy');
+        if (!groups.length) { note('Menu ini sudah tidak tersedia. Muat ulang halaman.'); return syncSheet(); }
+        groups.forEach((g) => { cur.sel[g.id] = []; });
+        renderGroups(); syncSheet();
+    }, () => {
+        if (sh !== cur) return;
+        cur.loading = false; $('#os-groups').removeAttribute('aria-busy');
+        note('Gagal memuat pilihan. Tutup lalu coba lagi.'); syncSheet();
+    });
+}
+function renderGroups() {
     $('#os-groups').innerHTML = sh.groups.map((g) => {
         const single = g.selection === 'single', nm = `og-${g.id}`, row = (type, val, label, delta, on) => `
           <label class="flex items-center gap-3 min-h-11 rounded-lg border border-field-line px-3 py-2 cursor-pointer has-[:checked]:border-coffee-bean has-[:checked]:bg-amber-50 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-coffee-bean">
@@ -190,15 +207,16 @@ function openSheet(card) {
           ${single && !g.required ? row('radio', '', 'Tanpa ' + g.name.toLowerCase(), null, true) : ''}
           ${g.options.map((o) => row(single ? 'radio' : 'checkbox', o.id, o.name, o.delta, false)).join('')}</fieldset>`;
     }).join('');
-    syncSheet(); sheet.showModal();
 }
 function syncSheet() {
     const unit = sh.base + shPicked().reduce((a, [, o]) => a + o.delta, 0), miss = shMissing(), btn = $('#os-add');
     $('#os-n').textContent = sh.qty; $('#os-total').textContent = rp(unit * sh.qty);
-    btn.disabled = sh.closed || !!miss;
-    btn.textContent = sh.closed ? 'Toko tutup' : miss ? `Pilih ${miss.name} dulu` : `Tambah ke keranjang — ${rp(unit * sh.qty)}`;
+    const blocked = sh.loading || !sh.groups.length;
+    btn.disabled = sh.closed || blocked || !!miss;
+    btn.textContent = sh.closed ? 'Toko tutup' : sh.loading ? 'Memuat…' : blocked ? 'Tidak tersedia' : miss ? `Pilih ${miss.name} dulu` : `Tambah ke keranjang — ${rp(unit * sh.qty)}`;
 }
 $('#os-groups').addEventListener('change', (e) => {
+    if (!sh) return;
     const g = sh.groups.find((x) => `og-${x.id}` === e.target.name);
     if (!g) return;
     sh.sel[g.id] = g.selection === 'single' ? (e.target.value ? [+e.target.value] : []) : $$(`input[name="og-${g.id}"]:checked`, $('#os-groups')).map((i) => +i.value);
@@ -252,7 +270,7 @@ modal.addEventListener('close', () => { modalCard = null; });
 $$('.item-card').forEach((c) => c.addEventListener('click', (e) => {
     if (e.target.closest('.add-btn, .qty')) return;
     const d = c.dataset;
-    if (optionData[`${d.type}-${d.id}`]) return openSheet(c);
+    if ($('.add-btn', c).dataset.options) return openSheet(c);
     $('#mm-kcal').textContent = d.kcal;
     $('#mm-name').textContent = d.name;
     $('#mm-tenant').textContent = d.tenantName;
@@ -314,7 +332,7 @@ function render() {
     // toko yang tutup setelah item masuk keranjang: jelaskan dan blokir checkout (server juga menolak)
     const closedShops = [...new Set(Object.values(cart).filter((i) => i.closed).map((i) => i.tenant))];
     $('#cart-note').textContent = closedShops.length ? `Toko ${closedShops.join(', ')} sedang tutup. Hapus item toko itu dari keranjang untuk checkout.` : '';
-    $('#checkout-btn').disabled = closedShops.length > 0;
+    $('#checkout-btn').disabled = closedShops.length > 0 || Object.values(cart).some((i) => i.pending);
     $('#cart-empty').classList.toggle('hidden', count > 0);
     $('#cart-foot').classList.toggle('hidden', count === 0);
     try { sessionStorage.setItem('njajan-cart', JSON.stringify(cart)); } catch (e) {}
@@ -351,16 +369,29 @@ Object.keys(cart).forEach((key) => {
     const it = cart[key], b = $(`.add-btn[data-type="${it.type}"][data-id="${it.id}"]`);
     if (!b) return void delete cart[key];
     Object.assign(it, { name: b.dataset.name, price: +b.dataset.price, tenant: b.dataset.tenant, closed: b.dataset.closed === '1' });
-    if (it.ids) {
-        // re-validate saved option picks against the live menu (tenant may have edited options meanwhile)
-        const groups = optionData[`${it.type}-${it.id}`] || [], all = groups.flatMap((g) => g.options.map((o) => [g, o]));
+    if (it.ids) it.pending = true; // re-validated against the live options below; checkout stays disabled until then
+});
+applyFilters(); render();
+
+// re-validate saved option picks against the live menu (tenant may have edited options meanwhile); one small request per product
+Promise.all([...new Set(Object.values(cart).filter((i) => i.pending).map((i) => `${i.type}-${i.id}`))].map((k) => {
+    const [type, id] = k.split('-');
+    return loadGroups(type, id).catch(() => null);
+})).then(() => {
+    Object.keys(cart).forEach((key) => {
+        const it = cart[key];
+        if (!it.pending) return;
+        delete it.pending;
+        const groups = optionData[`${it.type}-${it.id}`];
+        if (!groups) return; // request failed: keep the line, the server re-validates and re-prices at checkout
+        const all = groups.flatMap((g) => g.options.map((o) => [g, o]));
         const picked = it.ids.map((i) => all.find(([, o]) => o.id === i));
         const ok = picked.every(Boolean) && groups.every((g) => !g.required || picked.some(([pg]) => pg === g)) && groups.every((g) => g.selection !== 'single' || picked.filter(([pg]) => pg === g).length <= 1);
         if (!ok) return void delete cart[key];
         it.price += picked.reduce((a, [, o]) => a + o.delta, 0);
         it.label = optionLabel(picked);
-    }
+    });
+    render();
 });
-applyFilters(); render();
 </script>
 @endsection
