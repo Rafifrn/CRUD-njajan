@@ -172,6 +172,8 @@ class WalkInOrderService
         }
 
         $lines = [];
+        $max = (int) config('njajan.max_order_total');
+        $sum = 0;
         foreach ($merged as $m) {
             $model = $m['type'] === 'makanan' ? Makanan::class : Minuman::class;
             // another tenant's id is simply "not found"
@@ -189,6 +191,10 @@ class WalkInOrderService
 
             $picked = OptionPricing::resolve($product, $m['options']);
             $price = (int) round((float) $product->price) + $picked['delta'];
+            $sum += $price * $m['qty'];
+            if ($price * $m['qty'] > $max || $sum > $max) {
+                throw ValidationException::withMessages(['cart' => 'Total pesanan melebihi batas Rp'.number_format($max, 0, ',', '.').'. Kurangi jumlah atau menu.']);
+            }
             $lines[] = ['type' => $m['type'], 'product' => $product, 'qty' => $m['qty'], 'price' => $price, 'options' => $picked['snapshot'] ?: null, 'subtotal' => $price * $m['qty']];
         }
 

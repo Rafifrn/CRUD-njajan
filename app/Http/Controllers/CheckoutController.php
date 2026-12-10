@@ -58,6 +58,8 @@ class CheckoutController extends Controller
 
         // Susun item + ambil tenant_id dari produk
         $prepared = [];
+        $max = (int) config('njajan.max_order_total');
+        $perTenant = [];
         foreach ($items as $item) {
             $product = $item['product_type'] === 'makanan'
                 ? ($makanans[$item['id']] ?? null)
@@ -80,6 +82,11 @@ class CheckoutController extends Controller
             }
 
             $unit = (int) round((float) $product->price) + $picked['delta'];
+            // reject before the transaction: one tenant's order must fit orders.total (line subtotal and running sum)
+            $perTenant[$product->tenant_id] = ($perTenant[$product->tenant_id] ?? 0) + $unit * $item['qty'];
+            if ($unit * $item['qty'] > $max || $perTenant[$product->tenant_id] > $max) {
+                return $this->reject('Total pesanan untuk '.($product->tenant?->name ?? 'toko').' melebihi batas Rp'.number_format($max, 0, ',', '.').'.');
+            }
             $prepared[] = [
                 'product_type' => $item['product_type'],
                 'product' => $product,
