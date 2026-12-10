@@ -26,6 +26,10 @@ class WalkInOrderService
 
     public const METHODS = ['cash', 'qris_static'];
 
+    // shortcut: anonymous orders are recognised by this label; a cashier typing "Walk-in #…" as a name
+    // also bumps the counter. Add an is_anonymous column if that ever matters.
+    public const ANON_PREFIX = 'Walk-in #';
+
     /**
      * @param  array<int, array{type:string,id:int,qty:int}>  $cart
      */
@@ -64,13 +68,15 @@ class WalkInOrderService
                 $now = now();
                 $name = trim((string) $customerName);
                 if ($name === '') {
-                    // daily walk-in sequence per tenant; order_date is stored in app time (Asia/Jakarta = WIB)
+                    // daily sequence of anonymous walk-ins per tenant (named orders don't use a number);
+                    // order_date is stored in app time (Asia/Jakarta = WIB)
                     $n = Order::where('tenant_id', $tenant->id)
                         ->where('source', Order::SOURCE_WALK_IN)
+                        ->where('customer_name', 'like', self::ANON_PREFIX.'%')
                         ->where('order_date', '>=', $now->copy()->startOfDay())
                         ->where('order_date', '<', $now->copy()->addDay()->startOfDay())
                         ->count() + 1;
-                    $name = "Walk-in #{$n}";
+                    $name = self::ANON_PREFIX.$n;
                 }
 
                 Payment::create([

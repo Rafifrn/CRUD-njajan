@@ -263,7 +263,7 @@ test('kasir dibatasi rate limit', function () {
 
 // --- Walk-in #N ---------------------------------------------------------------------
 
-test('nama kosong jadi Walk-in #N per tenant per hari (WIB)', function () {
+test('nama kosong jadi Walk-in #N per tenant per hari (WIB); pesanan bernama tidak memakai nomor', function () {
     [$tenant, $kasir, $nasi] = kasirSetup();
     $service = app(WalkInOrderService::class);
     $buat = fn ($k, $p, $name = null) => $service->create($k, [line($p, 1)], $name, null, 'cash', 100000, (string) Str::uuid());
@@ -271,7 +271,7 @@ test('nama kosong jadi Walk-in #N per tenant per hari (WIB)', function () {
     $this->travelTo(now('Asia/Jakarta')->setTime(23, 50));
     expect($buat($kasir, $nasi)->customer_name)->toBe('Walk-in #1')
         ->and($buat($kasir, $nasi, 'Rina')->customer_name)->toBe('Rina')
-        ->and($buat($kasir, $nasi)->customer_name)->toBe('Walk-in #3');
+        ->and($buat($kasir, $nasi)->customer_name)->toBe('Walk-in #2');
 
     // another tenant has its own counter
     $lainTenant = makeTenant();
