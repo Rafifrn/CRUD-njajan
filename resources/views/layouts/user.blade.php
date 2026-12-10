@@ -11,7 +11,7 @@
     ]])
     <main class="container mx-auto px-4 py-8 md:py-10" @yield('live')>@yield('content')</main>
     <script>
-    // pages that set @section('live') re-fetch themselves and swap <main> only when something changed
+    // pages that set @@section('live') re-fetch themselves and swap <main> only when something changed
     (() => {
         const main = document.querySelector('main[data-live]');
         if (!main) return;
