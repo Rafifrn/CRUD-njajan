@@ -8,15 +8,16 @@
 
 <div class="space-y-5">
 @forelse ($orders as $order)
-    <article class="card overflow-hidden">
-        <header class="px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-sage-mist/60 border-b border-warm-sand/60">
+    <article class="card order-card overflow-hidden" data-order-id="{{ $order->id }}" data-status="{{ $order->status }}" data-kode="{{ $order->kode }}">
+        <header class="order-card__head px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-warm-sand/60">
             <div><span class="font-bold text-lg">{{ $order->kode }}</span><span class="mx-2 text-warm-gray">•</span><span>{{ $order->tenant->name ?? 'Tanpa tenant' }}</span></div>
             <div class="flex gap-2 flex-wrap">
                 <span class="badge {{ $order->payment_status === 'paid' ? 'bg-lime-glow text-coffee-bean' : 'bg-amber-200 text-coffee-bean' }}">{{ $order->payment_status === 'paid' ? 'Lunas' : 'Belum bayar' }}</span>
-                @include('partials.order-status', ['status' => $order->status])
+                @include('user.partials.status-badge', ['status' => $order->status])
             </div>
         </header>
         <div class="px-6 py-5">
+            @include('user.partials.order-steps', ['status' => $order->status])
             <ul class="divide-y divide-warm-sand/50 text-sm">
                 @foreach ($order->orderItems as $item)
                     <li class="flex justify-between py-2.5"><span class="font-medium">{{ $item->qty }}× {{ $item->name }}</span><span class="font-bold">Rp{{ number_format($item->subtotal, 0, ',', '.') }}</span></li>

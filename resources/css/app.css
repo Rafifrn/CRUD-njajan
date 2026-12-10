@@ -108,3 +108,29 @@
     .tenant-card img { @apply transition duration-700 ease-out group-hover:scale-110; }
     .tenant-arrow { @apply grid place-items-center w-9 h-9 rounded-full bg-sage-mist transition duration-300 group-hover:bg-coffee-bean group-hover:text-amber-50 group-hover:translate-x-1; }
 }
+
+/* ---- Customer order status (user/pesanan). Static by default; resources/js/order-live.js animates live changes ---- */
+@keyframes step-pulse { 0% { box-shadow: 0 0 0 0 rgb(242 179 61 / .6); } 100% { box-shadow: 0 0 0 9px rgb(242 179 61 / 0); } }
+@layer components {
+    .order-card__head { @apply bg-sage-mist/60 transition-colors duration-300; }
+    .order-card[data-status="selesai"] { @apply border-emerald-200; }
+    .order-card[data-status="selesai"] .order-card__head { @apply bg-emerald-50; }
+    .order-steps { @apply relative mb-4 max-w-md; }
+    /* track runs from the centre of the first step to the centre of the last (3 equal columns) */
+    .order-steps__track { @apply absolute top-[11px] left-[16.667%] right-[16.667%] h-0.5 rounded-full bg-warm-sand overflow-hidden; }
+    .order-steps__fill { @apply h-full bg-coffee-bean origin-left; transform: scaleX(var(--fill)); }
+    .order-steps__list { @apply relative grid grid-cols-3; }
+    .order-step { @apply flex flex-col items-center gap-1.5 text-center; }
+    .order-step__dot { @apply grid place-items-center size-[22px]; }
+    .order-step__dot::before { content: ""; @apply size-3 rounded-full border-2 border-field-line bg-white; }
+    .order-step[data-state="done"] .order-step__dot::before { @apply border-coffee-bean bg-coffee-bean; }
+    .order-step[data-state="current"] .order-step__dot::before { @apply size-3.5 border-coffee-bean bg-lime-glow; }
+    .order-step__dot.is-pulsing::before { animation: step-pulse 1.6s cubic-bezier(.16, 1, .3, 1) 3; } /* 3 × 1.6s < 5s: no pause control needed (WCAG 2.2.2) */
+    .order-step__dot:has(svg) { @apply rounded-full bg-emerald-700 text-white; }
+    .order-step__dot:has(svg)::before { content: none; }
+    .order-step__dot svg { @apply size-3.5; }
+    .order-step__label { @apply text-xs text-warm-gray; }
+    .order-step[data-state="done"] .order-step__label { @apply text-forest-shadow; }
+    .order-step[data-state="current"] .order-step__label { @apply font-bold text-coffee-bean; }
+    [data-check] path { stroke-dasharray: 1; stroke-dashoffset: 0; }
+}
