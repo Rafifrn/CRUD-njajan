@@ -177,10 +177,18 @@ class TenantProducts extends Component
         return trim(preg_replace('/\s+/u', ' ', $name));
     }
 
-    /** "15.000" / "Rp 15.000" -> "15000"; anything else is left for the integer rule to reject. */
+    /**
+     * Indonesian Rupiah input -> whole number string: "15.000", "Rp 15.000", "15.000,00" -> "15000".
+     * A dot only counts as a thousands separator in groups of exactly 3 digits, so "10.5" / "1.50"
+     * stay as typed and the integer rule rejects them instead of silently becoming Rp105 / Rp150.
+     */
     private static function cleanPrice(string $price): string
     {
-        return str_ireplace(['rp', '.', ' '], '', trim($price));
+        $price = str_ireplace(['rp', ' '], '', trim($price));
+
+        return preg_match('/^(\d+|\d{1,3}(?:\.\d{3})+)(?:,0{1,2})?$/', $price, $m)
+            ? str_replace('.', '', $m[1])
+            : $price;
     }
 
     private static function deleteFile(?string $path): void
