@@ -109,6 +109,7 @@ class WalkInOrderService
                         'product_type' => $l['type'],
                         'name' => $l['product']->name,
                         'price' => $l['price'],
+                        'options' => $l['options'],
                         'qty' => $l['qty'],
                         'subtotal' => $l['subtotal'],
                     ], $lines),
@@ -126,6 +127,8 @@ class WalkInOrderService
                         'product_id' => $l['product']->id,
                         'name' => $l['product']->name,
                         'price' => $l['price'],
+                        'unit_price' => $l['price'],
+                        'options' => $l['options'],
                         'qty' => $l['qty'],
                         'subtotal' => $l['subtotal'],
                     ]);
@@ -159,8 +162,9 @@ class WalkInOrderService
             if (! in_array($type, ['makanan', 'minuman'], true)) {
                 throw ValidationException::withMessages(['cart' => 'Ada menu yang tidak valid.']);
             }
-            $key = $type.':'.(int) $line['id'];
-            $merged[$key] ??= ['type' => $type, 'id' => (int) $line['id'], 'qty' => 0];
+            $ids = OptionPricing::normalize($line['options'] ?? []);
+            $key = $type.':'.(int) $line['id'].':'.implode('.', $ids);
+            $merged[$key] ??= ['type' => $type, 'id' => (int) $line['id'], 'qty' => 0, 'options' => $ids];
             $merged[$key]['qty'] += (int) $line['qty'];
         }
         if (! $merged) {
@@ -183,8 +187,9 @@ class WalkInOrderService
                 throw ValidationException::withMessages(['cart' => "Jumlah {$product->name} harus 1–".self::MAX_QTY.'.']);
             }
 
-            $price = (int) round((float) $product->price);
-            $lines[] = ['type' => $m['type'], 'product' => $product, 'qty' => $m['qty'], 'price' => $price, 'subtotal' => $price * $m['qty']];
+            $picked = OptionPricing::resolve($product, $m['options']);
+            $price = (int) round((float) $product->price) + $picked['delta'];
+            $lines[] = ['type' => $m['type'], 'product' => $product, 'qty' => $m['qty'], 'price' => $price, 'options' => $picked['snapshot'] ?: null, 'subtotal' => $price * $m['qty']];
         }
 
         return $lines;

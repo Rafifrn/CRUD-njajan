@@ -50,7 +50,7 @@
                     <ul class="space-y-2 text-sm text-forest-shadow">
                         @foreach ($order->orderItems as $item)
                             <li class="flex justify-between py-2 border-b border-warm-sand/40 last:border-0">
-                                <span class="font-medium">{{ $item->qty }}× {{ $item->name }}</span>
+                                <span class="font-medium">{{ $item->qty }}× {{ $item->name }}@if ($item->options_label)<span class="block text-xs text-warm-gray font-normal" data-item-options>{{ $item->options_label }}</span>@endif</span>
                                 <span class="font-bold">Rp{{ number_format($item->subtotal, 0, ',', '.') }}</span>
                             </li>
                         @endforeach
@@ -106,7 +106,7 @@
                     <ul class="space-y-1 text-sm text-forest-shadow">
                         @foreach ($order->orderItems as $item)
                             <li class="flex justify-between">
-                                <span>{{ $item->qty }}× {{ $item->name }}</span>
+                                <span>{{ $item->qty }}× {{ $item->name }}@if ($item->options_label)<span class="block text-xs text-warm-gray font-normal" data-item-options>{{ $item->options_label }}</span>@endif</span>
                                 <span>Rp{{ number_format($item->subtotal, 0, ',', '.') }}</span>
                             </li>
                         @endforeach

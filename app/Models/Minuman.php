@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasOptionGroups;
 use App\Models\Concerns\Orderable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -9,13 +10,19 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Minuman extends Model
 {
-    use Orderable, SoftDeletes;
+    use HasOptionGroups, Orderable, SoftDeletes;
 
     protected $table = 'minumen';
 
-    protected $fillable = ['name', 'slug', 'description', 'image', 'price', 'region', 'tenant_id', 'is_available'];
+    protected $fillable = ['name', 'slug', 'description', 'image', 'price', 'region', 'tenant_id', 'is_available', 'calories'];
+
+    public static function optionType(): string
+    {
+        return 'minuman';
+    }
 
     protected $casts = [
+        'calories' => 'integer',
         'is_available' => 'boolean',
         'price' => 'decimal:2',
     ];

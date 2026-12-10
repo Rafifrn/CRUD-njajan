@@ -44,7 +44,7 @@
                     <p class="text-xs text-red-800 mb-2">Dibatalkan oleh {{ $log->byUser->name ?? 'pengguna terhapus' }}: {{ $log->reason }}</p>
                 @endif
                 @foreach ($order->orderItems as $item)
-                    <div class="flex justify-between"><span>{{ $item->qty }}× {{ $item->name }}</span><span>Rp{{ number_format($item->subtotal, 0, ',', '.') }}</span></div>
+                    <div class="flex justify-between"><span>{{ $item->qty }}× {{ $item->name }}@if ($item->options_label)<span class="block text-xs text-warm-gray font-normal" data-item-options>{{ $item->options_label }}</span>@endif</span><span>Rp{{ number_format($item->subtotal, 0, ',', '.') }}</span></div>
                 @endforeach
                 <div class="flex justify-between font-bold pt-1 mt-1 border-t border-warm-sand"><span>Subtotal</span><span>Rp{{ number_format($order->total, 0, ',', '.') }}</span></div>
             </section>

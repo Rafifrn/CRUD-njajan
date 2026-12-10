@@ -20,7 +20,7 @@
             @include('user.partials.order-steps', ['status' => $order->status])
             <ul class="divide-y divide-warm-sand/50 text-sm">
                 @foreach ($order->orderItems as $item)
-                    <li class="flex justify-between py-2.5"><span class="font-medium">{{ $item->qty }}× {{ $item->name }}</span><span class="font-bold">Rp{{ number_format($item->subtotal, 0, ',', '.') }}</span></li>
+                    <li class="flex justify-between py-2.5"><span class="font-medium">{{ $item->qty }}× {{ $item->name }}@if ($item->options_label)<span class="block text-xs text-warm-gray font-normal" data-item-options>{{ $item->options_label }}</span>@endif</span><span class="font-bold">Rp{{ number_format($item->subtotal, 0, ',', '.') }}</span></li>
                 @endforeach
             </ul>
             <div class="flex justify-between font-bold text-lg mt-3 pt-3 border-t border-warm-sand"><span>Total</span><span>Rp{{ number_format($order->total, 0, ',', '.') }}</span></div>

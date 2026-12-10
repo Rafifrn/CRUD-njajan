@@ -57,6 +57,7 @@
             <hr>
             @foreach ($order->orderItems as $item)
                 <div class="item-name">{{ $item->name }}</div>
+                @if ($item->options_label)<div class="muted" style="padding-left:2mm">{{ $item->options_label }}</div>@endif
                 <div class="row"><span>&nbsp;{{ $item->qty }} x {{ $rp($item->price) }}</span><span>{{ $rp($item->subtotal) }}</span></div>
             @endforeach
             <hr>

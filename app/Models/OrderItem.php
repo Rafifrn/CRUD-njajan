@@ -17,7 +17,23 @@ class OrderItem extends Model
         'price',
         'qty',
         'subtotal',
+        'options',
+        'unit_price',
     ];
+
+    protected $casts = ['options' => 'array'];
+
+    /** "Ukuran: Besar · Topping: Boba, Pudding" from the snapshot; null when nothing was chosen. */
+    public function getOptionsLabelAttribute(): ?string
+    {
+        if (! $this->options) {
+            return null;
+        }
+
+        return collect($this->options)->groupBy('group')
+            ->map(fn ($rows, $group) => $group.': '.$rows->pluck('option')->implode(', '))
+            ->implode(' · ');
+    }
 
     public function order()
     {

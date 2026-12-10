@@ -17,7 +17,7 @@
     <h4>Daftar Item:</h4>
     <ul>
         @foreach ($order->orderItems as $item)
-            <li>{{ $item->name }} - {{ $item->qty }} x Rp{{ number_format($item->price) }} = Rp{{ number_format($item->subtotal) }}</li>
+            <li>{{ $item->name }}@if ($item->options_label) ({{ $item->options_label }})@endif - {{ $item->qty }} x Rp{{ number_format($item->price) }} = Rp{{ number_format($item->subtotal) }}</li>
         @endforeach
     </ul>
 

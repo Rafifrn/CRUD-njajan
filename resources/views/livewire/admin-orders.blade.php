@@ -140,7 +140,7 @@
                 <h3 class="font-bold mt-5 mb-2">Item</h3>
                 <ul class="space-y-1">
                     @foreach ($detail->orderItems as $item)
-                        <li class="flex justify-between gap-3"><span class="break-words">{{ $item->qty }}× {{ $item->name }}</span><span class="num shrink-0">{{ $rp($item->subtotal) }}</span></li>
+                        <li class="flex justify-between gap-3"><span class="break-words">{{ $item->qty }}× {{ $item->name }}@if ($item->options_label)<span class="block text-xs text-warm-gray font-normal" data-item-options>{{ $item->options_label }}</span>@endif</span><span class="num shrink-0">{{ $rp($item->subtotal) }}</span></li>
                     @endforeach
                     <li class="flex justify-between font-bold border-t border-warm-sand pt-1 mt-1"><span>Total</span><span class="num">{{ $rp($detail->total) }}</span></li>
                 </ul>
