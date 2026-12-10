@@ -98,19 +98,34 @@
     .auth-link { @apply font-bold text-coffee-bean bg-[linear-gradient(currentColor,currentColor)] bg-[length:100%_2px] bg-bottom bg-no-repeat transition-[background-size] duration-300 hover:bg-[length:100%_100%] hover:text-white px-0.5 -mx-0.5; }
 }
 
-/* ---- Home ---- */
-@keyframes marquee { to { transform: translateX(-50%); } }
-@keyframes reveal { from { opacity: 0; transform: translateY(32px) scale(.97); } to { opacity: 1; transform: none; } }
+/* ---- Toaster: shadcn/ui Sonner look (resources/js/toaster.js). Stacked while collapsed, expanded on hover/focus ---- */
 @layer components {
-    .marquee-track { @apply flex w-max gap-3; animation: marquee 30s linear infinite; }
-    .marquee:hover .marquee-track { animation-play-state: paused; }
-    /* scroll-reveal without JS; browsers lacking scroll timelines simply show the cards */
-    @supports (animation-timeline: view()) {
-        .reveal { animation: reveal linear both; animation-timeline: view(); animation-range: entry 0% entry 45%; }
-    }
-    .tenant-card { @apply bg-white rounded-[14px] border border-warm-sand/60 overflow-hidden block transition duration-500 ease-out hover:-translate-y-1.5; }
-    .tenant-card img { @apply transition duration-700 ease-out group-hover:scale-110; }
-    .tenant-arrow { @apply grid place-items-center w-9 h-9 rounded-full bg-sage-mist transition duration-300 group-hover:bg-coffee-bean group-hover:text-amber-50 group-hover:translate-x-1; }
+    .toaster { --ease: cubic-bezier(.16, 1, .3, 1); @apply fixed z-[60] right-6 bottom-6 w-[356px] max-w-[calc(100vw-2rem)] pointer-events-none; }
+    @media (max-width: 639px) { .toaster { @apply left-4 right-4 w-auto max-w-none; bottom: max(1rem, env(safe-area-inset-bottom)); } }
+    .toaster ol { @apply relative m-0 list-none p-0; }
+    .toast { @apply absolute inset-x-0 bottom-0 box-border flex items-start gap-3 rounded-[10px] border border-warm-sand bg-white p-4 pr-12 text-coffee-bean pointer-events-auto;
+        box-shadow: 0 10px 15px -3px rgb(40 26 21 / .1), 0 4px 6px -4px rgb(40 26 21 / .08);
+        z-index: calc(100 - var(--index, 0)); touch-action: pan-y; translate: var(--swipe, 0) 0; transform-origin: center bottom;
+        transform: translateY(calc(var(--index, 0) * -14px)) scale(calc(1 - var(--index, 0) * .05));
+        transition: transform .4s var(--ease), opacity .4s var(--ease), height .4s var(--ease), translate .2s var(--ease); }
+    .toast[data-swiping] { transition: none; }
+    .toast[data-hidden="true"] { @apply opacity-0 pointer-events-none; }
+    .toaster:not([data-expanded]) .toast[data-front="false"] { height: var(--front-h); @apply overflow-hidden; }
+    .toaster:not([data-expanded]) .toast[data-front="false"] > * { @apply opacity-0; }
+    .toaster[data-expanded] .toast { transform: translateY(calc(var(--offset, 0px) * -1)); }
+    .toast__icon { @apply mt-px shrink-0 text-coffee-bean; }
+    .toast__icon svg { @apply size-5; }
+    .toast[data-variant="info"] .toast__icon { @apply text-amber-700; }
+    .toast[data-variant="success"] .toast__icon { @apply text-emerald-700; }
+    .toast[data-variant="neutral"] .toast__icon { @apply text-warm-gray; }
+    .toast__body { @apply min-w-0 flex-1; }
+    .toast__title { @apply m-0 text-sm font-semibold leading-5; }
+    .toast__desc { @apply m-0 mt-0.5 text-[13px] leading-5 text-warm-gray; }
+    .toast__action { @apply mt-3 inline-flex min-h-9 items-center rounded-lg border border-field-line bg-white px-3 text-[13px] font-medium text-coffee-bean transition-colors hover:bg-sage-mist; }
+    .toast__close { @apply absolute right-0.5 top-0.5 grid size-11 place-items-center rounded-lg text-warm-gray transition-colors hover:text-coffee-bean; }
+    .toast__close svg { @apply size-4; }
+    .toast :is(a, button):focus-visible { outline: 2px solid var(--color-coffee-bean); outline-offset: 2px; }
+    @media (pointer: coarse) { .toast__action { @apply min-h-11; } }
 }
 
 /* ---- Customer order status (user/pesanan). Static by default; resources/js/order-live.js animates live changes ---- */

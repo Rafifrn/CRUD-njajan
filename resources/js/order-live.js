@@ -1,22 +1,23 @@
 // Live order status for customer pages (layouts/user, pages with @section('live')).
 // Polls the page itself, swaps only the order cards whose server HTML changed (keeps scroll/focus),
 // and animates the two moments customers wait for: Diproses and Siap diambil.
+// It is this page's poll source: after every poll it emits `njajan:orders`, and toaster.js turns changes into toasts
+// and the one screen-reader announcement (so nothing is announced twice).
 import { animate } from 'motion/mini';
 
 const main = document.querySelector('main[data-live]');
 const INTERVAL = 8000;
 const EASE = [0.16, 1, 0.3, 1]; // ease-out-expo: confident arrival, no bounce
 const STEP = { pending: 0, diproses: 1, selesai: 2 };
-const MESSAGE = { diproses: 'sedang diproses', selesai: 'siap diambil' };
+const ANIMATED = ['diproses', 'selesai'];
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const serverHtml = new WeakMap(); // card -> HTML as rendered by the server (animations add inline styles)
 
 const cardsIn = (root) => new Map([...root.querySelectorAll('[data-order-id]')].map((el) => [el.dataset.orderId, el]));
 
-function announce(text) {
-    const region = document.getElementById('live-status');
-    region.textContent = '';
-    setTimeout(() => { region.textContent = text; }, 100); // re-set so identical messages are re-announced
+function emit() {
+    const orders = [...cardsIn(main).values()].map((el) => ({ id: Number(el.dataset.orderId), status: el.dataset.status, kode: el.dataset.kode, queue_number: el.dataset.queue || null, tenant: el.dataset.tenant }));
+    window.dispatchEvent(new CustomEvent('njajan:orders', { detail: orders }));
 }
 
 function play(card, from, to) {
@@ -43,8 +44,6 @@ function play(card, from, to) {
             animate(path, { strokeDashoffset: [1, 0] }, { duration: 0.4, ease: EASE, delay: 0.4 + i * 0.05 }));
         animate(card, { transform: ['scale(0.985)', 'none'] }, { duration: 0.45, ease: [0.34, 1.56, 0.64, 1] });
         animate(card, { boxShadow: ['0 0 0 0 rgb(4 120 87 / .35)', '0 0 0 14px rgb(4 120 87 / 0)'] }, { duration: 0.6, ease: 'ease-out' });
-        // Chrome only allows vibrate after the user has interacted with the page; otherwise it is a silent no-op
-        if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(50);
     }
 }
 
@@ -60,7 +59,7 @@ function update(nextMain) {
     for (const [id, next] of after) {
         const from = before.get(id)?.dataset.status;
         const to = next.dataset.status;
-        if (from && from !== to && MESSAGE[to]) changes.push({ id, from, to, kode: next.dataset.kode });
+        if (from && from !== to && ANIMATED.includes(to)) changes.push({ id, from, to });
     }
 
     const sameCards = before.size === after.size && [...before.keys()].join() === [...after.keys()].join();
@@ -82,7 +81,7 @@ function update(nextMain) {
 
     const live = cardsIn(main);
     for (const c of changes) play(live.get(c.id), c.from, c.to);
-    if (changes.length) announce(changes.map((c) => `Pesanan ${c.kode} ${MESSAGE[c.to]}.`).join(' '));
+    emit();
 }
 
 function snapshot() {
@@ -130,6 +129,7 @@ async function tick() {
 
 if (main) {
     snapshot();
+    emit();
     document.addEventListener('visibilitychange', () => (document.hidden ? clearTimeout(timer) : tick()));
     schedule();
 }
