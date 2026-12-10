@@ -109,14 +109,16 @@
                             <p class="font-bold num mt-0.5">Rp{{ number_format($p['price'], 0, ',', '.') }}</p>
                         </div>
                         <div class="flex flex-col items-end gap-1.5 shrink-0">
-                            {{-- Sold-out switch: saves instantly; text label always visible --}}
-                            <label class="flex items-center gap-2 min-h-11 cursor-pointer select-none">
+                            {{-- Sold-out switch: saves instantly; text label always visible. A button (not a checkbox):
+                                 aria-checked comes from the server on every render, so a morph after "Urungkan" can't
+                                 leave a stale client-side `checked` property behind (BUG-1). --}}
+                            <button type="button" role="switch" aria-checked="{{ $p['available'] ? 'true' : 'false' }}"
+                                    wire:click="toggleAvailable('{{ $p['type'] }}', {{ $p['id'] }})" wire:loading.attr="disabled"
+                                    aria-label="Tersedia: {{ $p['name'] }}"
+                                    class="group flex items-center gap-2 min-h-11 cursor-pointer select-none rounded-lg focus-visible:outline-2 focus-visible:outline-coffee-bean focus-visible:outline-offset-2">
                                 <span class="text-sm font-semibold {{ $p['available'] ? 'text-emerald-800' : 'text-red-700' }}">{{ $p['available'] ? 'Tersedia' : 'Habis' }}</span>
-                                <input type="checkbox" role="switch" class="peer sr-only" @checked($p['available'])
-                                       wire:click="toggleAvailable('{{ $p['type'] }}', {{ $p['id'] }})" wire:loading.attr="disabled"
-                                       aria-label="Tersedia: {{ $p['name'] }}">
-                                <span class="relative w-12 h-7 rounded-full border-2 border-field-line bg-white transition peer-checked:bg-emerald-700 peer-checked:border-emerald-700 peer-focus-visible:outline-2 peer-focus-visible:outline-coffee-bean peer-focus-visible:outline-offset-2 after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:w-5 after:h-5 after:rounded-full after:bg-field-line after:transition-transform peer-checked:after:translate-x-5 peer-checked:after:bg-white"></span>
-                            </label>
+                                <span aria-hidden="true" class="relative w-12 h-7 rounded-full border-2 border-field-line bg-white transition group-aria-checked:bg-emerald-700 group-aria-checked:border-emerald-700 after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:w-5 after:h-5 after:rounded-full after:bg-field-line after:transition-transform group-aria-checked:after:translate-x-5 group-aria-checked:after:bg-white"></span>
+                            </button>
                             <div class="flex gap-1">
                                 <button type="button" class="btn btn-sm btn-soft min-h-11 px-3" wire:click="edit('{{ $p['type'] }}', {{ $p['id'] }})" aria-label="Ubah {{ $p['name'] }}">Ubah</button>
                                 <button type="button" class="grid place-items-center w-11 h-11 rounded-lg text-red-700 hover:bg-red-50"
