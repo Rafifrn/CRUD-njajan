@@ -61,6 +61,7 @@ test('nama wajib dan unik per tenant (tanpa beda huruf besar/spasi, lintas kateg
     menuPage(makeKasir($tenant))->call('create')
         ->set('name', '')->set('price', '5000')->call('save')
         ->assertHasErrors(['name' => 'required'])
+        ->assertDispatched('form-invalid')
         ->set('category', 'minuman')->set('name', '  nasi GORENG ')->call('save')
         ->assertHasErrors('name')
         ->assertSee('sudah ada');

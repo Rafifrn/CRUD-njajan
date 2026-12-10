@@ -253,7 +253,12 @@ class TenantProducts extends Component
         }
         $this->name = self::cleanName($this->name);
         $this->price = self::cleanPrice($this->price);
-        $this->validate();
+        try {
+            $this->validate();
+        } catch (ValidationException $e) {
+            $this->dispatch('form-invalid'); // drawer moves focus to the first invalid field
+            throw $e;
+        }
 
         $type = $this->editType ?? ($this->category === 'minuman' ? 'minuman' : 'makanan');
         $product = $this->editId ? $this->find($type, $this->editId) : $this->newProduct($type, $this->name);

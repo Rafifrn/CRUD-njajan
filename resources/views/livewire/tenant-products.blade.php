@@ -139,6 +139,7 @@
         <div class="fixed inset-0 z-[60]" role="dialog" aria-modal="true" aria-labelledby="form-title" x-on:keydown.escape.window="$wire.closeForm()">
             <div class="absolute inset-0 bg-coffee-bean/50" wire:click="closeForm"></div>
             <form wire:submit="save" x-init="$nextTick(() => $el.querySelector('#f-name')?.focus())"
+                  x-on:form-invalid.window="setTimeout(() => $el.querySelector('[aria-invalid=true]')?.focus(), 50)"
                   class="absolute bottom-0 inset-x-0 max-h-[92vh] rounded-t-2xl sm:rounded-none sm:inset-y-0 sm:left-auto sm:right-0 sm:w-[440px] sm:max-h-none bg-white flex flex-col shadow-xl shadow-amber-900/20">
                 <div class="flex items-center justify-between px-5 py-4 border-b border-warm-sand/60">
                     <h2 id="form-title" class="text-xl">{{ $editId ? 'Ubah Menu' : 'Tambah Menu' }}</h2>
