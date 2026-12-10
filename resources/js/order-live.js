@@ -1,0 +1,135 @@
+// Live order status for customer pages (layouts/user, pages with @section('live')).
+// Polls the page itself, swaps only the order cards whose server HTML changed (keeps scroll/focus),
+// and animates the two moments customers wait for: Diproses and Siap diambil.
+import { animate } from 'motion/mini';
+
+const main = document.querySelector('main[data-live]');
+const INTERVAL = 8000;
+const EASE = [0.16, 1, 0.3, 1]; // ease-out-expo: confident arrival, no bounce
+const STEP = { pending: 0, diproses: 1, selesai: 2 };
+const MESSAGE = { diproses: 'sedang diproses', selesai: 'siap diambil' };
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const serverHtml = new WeakMap(); // card -> HTML as rendered by the server (animations add inline styles)
+
+const cardsIn = (root) => new Map([...root.querySelectorAll('[data-order-id]')].map((el) => [el.dataset.orderId, el]));
+
+function announce(text) {
+    const region = document.getElementById('live-status');
+    region.textContent = '';
+    setTimeout(() => { region.textContent = text; }, 100); // re-set so identical messages are re-announced
+}
+
+function play(card, from, to) {
+    const badge = card.querySelector('[data-status-badge]');
+    const head = card.querySelector('.order-card__head') ?? card;
+    if (reduced.matches) {
+        // no movement or scale: state is already swapped, only the colour eases in
+        animate(head, { backgroundColor: [to === 'selesai' ? '#a7f3d0' : '#fde68a', getComputedStyle(head).backgroundColor] }, { duration: 0.4 });
+        return;
+    }
+    if (badge) animate(badge, { opacity: [0, 1], transform: ['translateY(6px)', 'none'] }, { duration: 0.28, ease: EASE });
+
+    const fill = card.querySelector('[data-steps-fill]');
+    if (fill) animate(fill, { transform: [`scaleX(${(STEP[from] ?? 0) / 2})`, `scaleX(${STEP[to] / 2})`] }, { duration: 0.45, ease: EASE });
+
+    const dot = card.querySelector('[data-step-dot]');
+    if (dot) {
+        animate(dot, { transform: ['scale(0.4)', 'scale(1)'] }, { duration: 0.45, ease: [0.34, 1.56, 0.64, 1], delay: 0.3 });
+        if (to === 'diproses') dot.classList.add('is-pulsing');
+    }
+
+    if (to === 'selesai') {
+        card.querySelectorAll('[data-check] path').forEach((path, i) =>
+            animate(path, { strokeDashoffset: [1, 0] }, { duration: 0.4, ease: EASE, delay: 0.4 + i * 0.05 }));
+        animate(card, { transform: ['scale(0.985)', 'none'] }, { duration: 0.45, ease: [0.34, 1.56, 0.64, 1] });
+        animate(card, { boxShadow: ['0 0 0 0 rgb(4 120 87 / .35)', '0 0 0 14px rgb(4 120 87 / 0)'] }, { duration: 0.6, ease: 'ease-out' });
+        // Chrome only allows vibrate after the user has interacted with the page; otherwise it is a silent no-op
+        if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(50);
+    }
+}
+
+function refocus(oldCard, newCard) {
+    const href = oldCard.contains(document.activeElement) && document.activeElement.getAttribute('href');
+    if (href) newCard.querySelector(`[href="${CSS.escape(href)}"]`)?.focus();
+}
+
+function update(nextMain) {
+    const before = cardsIn(main);
+    const after = cardsIn(nextMain);
+    const changes = [];
+    for (const [id, next] of after) {
+        const from = before.get(id)?.dataset.status;
+        const to = next.dataset.status;
+        if (from && from !== to && MESSAGE[to]) changes.push({ id, from, to, kode: next.dataset.kode });
+    }
+
+    const sameCards = before.size === after.size && [...before.keys()].join() === [...after.keys()].join();
+    if (sameCards) {
+        for (const [id, next] of after) {
+            const html = next.outerHTML;
+            const current = before.get(id);
+            if (serverHtml.get(current) === html) continue;
+            const fresh = document.importNode(next, true);
+            current.replaceWith(fresh);
+            serverHtml.set(fresh, html);
+            refocus(current, fresh);
+        }
+    } else if (main.innerHTML !== nextMain.innerHTML) {
+        // order added/removed (or day rolled over): fall back to a full swap
+        main.innerHTML = nextMain.innerHTML;
+        snapshot();
+    }
+
+    const live = cardsIn(main);
+    for (const c of changes) play(live.get(c.id), c.from, c.to);
+    if (changes.length) announce(changes.map((c) => `Pesanan ${c.kode} ${MESSAGE[c.to]}.`).join(' '));
+}
+
+function snapshot() {
+    for (const card of cardsIn(main).values()) serverHtml.set(card, card.outerHTML);
+}
+
+function expire() {
+    stopped = true;
+    if (main.querySelector('[data-session-expired]')) return;
+    const note = document.createElement('p');
+    note.dataset.sessionExpired = '';
+    note.setAttribute('role', 'alert');
+    note.className = 'mb-6 p-4 rounded-xl bg-red-50 border border-red-200 text-red-800 text-sm font-medium';
+    const link = Object.assign(document.createElement('a'), { href: main.dataset.loginUrl, textContent: 'masuk lagi', className: 'font-bold underline' });
+    note.append('Sesi berakhir — ', link, ' untuk melihat status pesanan terbaru.');
+    main.prepend(note);
+}
+
+let timer = null;
+let busy = false;
+let stopped = false;
+
+function schedule() {
+    clearTimeout(timer);
+    if (!stopped && !document.hidden) timer = setTimeout(tick, INTERVAL);
+}
+
+async function tick() {
+    if (busy || stopped) return;
+    busy = true;
+    try {
+        const res = await fetch(location.href, { headers: { 'X-Requested-With': 'XMLHttpRequest' }, cache: 'no-store' });
+        // 401 = auth middleware answering an XHR, 419 = CSRF/session expired, redirected = sent to /login
+        if (res.status === 401 || res.status === 419 || res.redirected) return expire();
+        if (res.ok) {
+            const next = new DOMParser().parseFromString(await res.text(), 'text/html').querySelector('main');
+            if (next) update(next);
+        }
+        // other errors (5xx, offline): keep the current view and try again next tick
+    } catch { /* offline */ } finally {
+        busy = false;
+        schedule();
+    }
+}
+
+if (main) {
+    snapshot();
+    document.addEventListener('visibilitychange', () => (document.hidden ? clearTimeout(timer) : tick()));
+    schedule();
+}
