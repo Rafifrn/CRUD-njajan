@@ -108,6 +108,7 @@ Route::middleware(['auth', 'tenant'])->prefix('tenant')->group(function () {
     Route::view('/products', 'tenant.products')->name('tenant.products');
     Route::view('/kasir', 'tenant.kasir')->name('tenant.kasir');
     Route::get('/kasir/struk/{order:kode}', KasirReceiptController::class)->name('tenant.kasir.struk');
+    Route::view('/toko', 'tenant.toko')->name('tenant.toko');
     Route::view('/omzet', 'tenant.omzet')->name('tenant.omzet');
     Route::get('/omzet/export', [RevenueExportController::class, 'tenant'])->middleware('throttle:10,1')->name('tenant.omzet.export');
 });

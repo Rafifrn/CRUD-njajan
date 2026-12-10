@@ -43,6 +43,8 @@
             <div class="p-4 flex items-start justify-between gap-3">
                 <div class="min-w-0">
                     <h3 class="font-bold text-lg truncate">{{ $tenant->name }}</h3>
+                    @if ($tenant->hasHours())<p class="text-xs text-warm-gray">Buka {{ $tenant->hhmm($tenant->opens_at) }}–{{ $tenant->hhmm($tenant->closes_at) }}</p>@endif
+                    @include('partials.tenant-status', ['tenant' => $tenant])
                     <p class="text-sm text-warm-gray line-clamp-2">{{ $tenant->description }}</p>
                     <p class="text-xs font-semibold text-mauve-bark mt-3">{{ $tenant->makanans_count }} makanan · {{ $tenant->minumen_count }} minuman</p>
                 </div>

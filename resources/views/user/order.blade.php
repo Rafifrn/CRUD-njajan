@@ -29,11 +29,12 @@
 <div class="grid lg:grid-cols-[1fr_22rem] gap-6 items-start pb-24 lg:pb-0">
     <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5" id="items">
         @foreach ($items as $row)
-            @php $p = $row['m']; $img = $p->image ? (str_starts_with($p->image, 'http') ? $p->image : asset('storage/'.$p->image)) : null; @endphp
-            <article class="item-card card overflow-hidden flex flex-col cursor-pointer hover:shadow-lg transition-shadow duration-200"
+            @php $p = $row['m']; $closed = ! ($p->tenant?->isOpenNow() ?? true); $img = $p->image ? (str_starts_with($p->image, 'http') ? $p->image : asset('storage/'.$p->image)) : null; @endphp
+            <article class="item-card card overflow-hidden flex flex-col cursor-pointer hover:shadow-lg transition-shadow duration-200 {{ $closed ? 'opacity-60' : '' }}"
                      data-category="{{ $row['cat'] }}" data-tenant="{{ $p->tenant->slug ?? '' }}"
-                     data-name="{{ $p->name }}" data-desc="{{ $p->description }}" data-tenant-name="{{ $p->tenant->name ?? 'Tenant' }}" data-price="{{ (int) $p->price }}" data-img="{{ $img }}">
-                <div class="h-44 bg-sage-mist overflow-hidden">
+                     data-name="{{ $p->name }}" data-desc="{{ $p->description }}" data-tenant-name="{{ $p->tenant->name ?? 'Tenant' }}" data-price="{{ (int) $p->price }}" data-img="{{ $img }}" @if ($closed) data-closed="1" @endif>
+                <div class="h-44 bg-sage-mist overflow-hidden relative">
+                    @if ($closed)<span class="absolute top-2 left-2 badge bg-red-100 text-red-800 shadow">{{ ($p->tenant->is_temporarily_closed) ? 'Tutup sementara' : 'Tutup · '.$p->tenant->nextOpeningLabel() }}</span>@endif
                     @if ($img)
                         <img src="{{ $img }}" alt="{{ $p->name }}" loading="lazy" class="w-full h-full object-cover">
                     @else
@@ -46,10 +47,10 @@
                     <p class="text-sm text-warm-gray line-clamp-2 mb-3">{{ $p->description }}</p>
                     <div class="mt-auto flex items-center justify-between gap-2">
                         <span class="font-bold text-lg">Rp{{ number_format($p->price, 0, ',', '.') }}</span>
-                        <button type="button" class="add-btn btn btn-dark btn-sm"
+                        <button type="button" class="add-btn btn btn-dark btn-sm disabled:opacity-50 disabled:cursor-not-allowed" @disabled($closed) @if ($closed) data-closed="1" @endif
                                 data-type="{{ $row['type'] }}" data-id="{{ $p->id }}" data-name="{{ $p->name }}"
                                 data-price="{{ (int) $p->price }}" data-tenant="{{ $p->tenant->name ?? '' }}"
-                                aria-label="Tambah {{ $p->name }} ke keranjang">Tambah</button>
+                                aria-label="{{ $closed ? $p->name.' — toko tutup, tidak bisa dipesan' : 'Tambah '.$p->name.' ke keranjang' }}">{{ $closed ? 'Tutup' : 'Tambah' }}</button>
                         <div class="qty hidden items-center gap-2" data-key="{{ $row['type'] }}-{{ $p->id }}">
                             <button type="button" class="dec w-9 h-9 rounded-full bg-sage-mist font-bold" aria-label="Kurangi">−</button>
                             <span class="qty-n font-bold min-w-6 text-center" aria-live="polite">0</span>
@@ -74,7 +75,7 @@
             <p id="cart-empty" class="text-center text-warm-gray py-6 text-sm">Keranjang masih kosong.</p>
             <div id="cart-items" class="space-y-3"></div>
             <div id="cart-foot" class="hidden">
-                <p id="cart-note" class="text-xs text-mauve-bark mt-3"></p>
+                <p id="cart-note" class="text-sm font-semibold text-red-800 mt-3" role="status"></p>
                 <div class="flex justify-between items-center border-t border-warm-sand mt-4 pt-4">
                     <span class="font-bold">Total</span><span id="cart-total" class="text-2xl font-bold">Rp0</span>
                 </div>
@@ -138,6 +139,9 @@ let modalCard = null;
 function syncModal() {
     if (!modalCard) return;
     const a = $('.add-btn', modalCard).dataset, it = cart[`${a.type}-${a.id}`];
+    const closed = modalCard.dataset.closed === '1';
+    $('#mm-add').disabled = closed; $('#mm-add').textContent = closed ? 'Toko tutup' : 'Tambah ke Keranjang';
+    $('#mm-add').classList.toggle('opacity-50', closed);
     $('#mm-add').classList.toggle('hidden', !!it);
     $('#mm-qty').classList.toggle('hidden', !it); $('#mm-qty').classList.toggle('flex', !!it);
     if (it) $('#mm-n').textContent = it.qty;
@@ -201,7 +205,10 @@ function render() {
     $('#cart-count').textContent = count;
     $('#cart-total').textContent = $('#cart-sum').textContent = rp(total);
     $('#cart').classList.toggle('max-lg:hidden', count === 0);
-    $('#cart-note').textContent = '';
+    // toko yang tutup setelah item masuk keranjang: jelaskan dan blokir checkout (server juga menolak)
+    const closedShops = [...new Set(Object.values(cart).filter((i) => i.closed).map((i) => i.tenant))];
+    $('#cart-note').textContent = closedShops.length ? `Toko ${closedShops.join(', ')} sedang tutup. Hapus item toko itu dari keranjang untuk checkout.` : '';
+    $('#checkout-btn').disabled = closedShops.length > 0;
     $('#cart-empty').classList.toggle('hidden', count > 0);
     $('#cart-foot').classList.toggle('hidden', count === 0);
     try { sessionStorage.setItem('njajan-cart', JSON.stringify(cart)); } catch (e) {}
@@ -237,7 +244,7 @@ $('#checkout-btn').addEventListener('click', async () => {
 Object.keys(cart).forEach((key) => {
     const [type, id] = key.split('-'), b = $(`.add-btn[data-type="${type}"][data-id="${id}"]`);
     if (!b) return void delete cart[key];
-    Object.assign(cart[key], { name: b.dataset.name, price: +b.dataset.price, tenant: b.dataset.tenant });
+    Object.assign(cart[key], { name: b.dataset.name, price: +b.dataset.price, tenant: b.dataset.tenant, closed: b.dataset.closed === '1' });
 });
 applyFilters(); render();
 </script>

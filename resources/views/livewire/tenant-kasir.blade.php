@@ -1,5 +1,17 @@
 {{-- Kasir walk-in POS. Lifted from design/walkin-pos.html. Cart/kembalian in Alpine are display-only;
      the server recomputes prices, total and change in WalkInOrderService. --}}
+<div>
+@if (! $this->tenant->isOpenNow())
+    <div class="max-w-xl mx-auto card p-8 text-center space-y-4" role="alert" data-kasir-closed>
+        <div class="mx-auto w-16 h-16 rounded-full bg-red-100 text-red-800 grid place-items-center"><x-icon name="store" class="w-8 h-8" /></div>
+        <h1 class="page-title">Toko sedang tutup</h1>
+        <p class="text-warm-gray">Kasir walk-in hanya bisa dipakai saat toko buka{{ $this->tenant->is_temporarily_closed ? '. Toko kamu sedang ditutup sementara.' : ($this->tenant->hasHours() ? '. Jam buka toko kamu '.$this->tenant->hhmm($this->tenant->opens_at).'–'.$this->tenant->hhmm($this->tenant->closes_at).' WIB.' : '.') }}</p>
+        <div class="grid gap-2">
+            <a href="{{ route('tenant.toko') }}" class="btn btn-primary min-h-11">Buka Pengaturan Toko</a>
+            <a href="{{ route('tenant.orders.page') }}" class="btn btn-outline min-h-11">Lihat antrian</a>
+        </div>
+    </div>
+@else
 <div x-data="{
         items: @js($this->products),
         q: '', cat: 'Semua', cart: [], cust: '', phone: '', showPhone: false,
@@ -265,4 +277,6 @@
     @endif
 
     <div x-show="toast" x-cloak x-transition class="fixed z-[80] bottom-24 lg:bottom-6 left-1/2 -translate-x-1/2 w-[calc(100%-2rem)] max-w-md rounded-xl bg-coffee-bean text-amber-50 px-4 py-3 shadow-xl text-sm" role="status" aria-live="polite" x-text="toast"></div>
+</div>
+@endif
 </div>

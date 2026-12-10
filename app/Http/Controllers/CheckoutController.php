@@ -62,6 +62,10 @@ class CheckoutController extends Controller
                 return $this->reject("Jumlah {$product->name} maksimal ".self::MAX_QTY.'.');
             }
 
+            if (! $product->tenant?->isOpenNow()) {
+                return $this->reject("Toko {$product->tenant?->name} sedang tutup.");
+            }
+
             $prepared[] = [
                 'product_type' => $item['product_type'],
                 'product' => $product,

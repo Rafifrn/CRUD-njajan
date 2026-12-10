@@ -49,10 +49,14 @@ class WalkInOrderService
         try {
             return DB::transaction(function () use ($kasir, $tenant, $cart, $customerName, $customerPhone, $method, $cashReceived, $groupCode) {
                 // Serialises kasir orders per tenant (Walk-in #N numbering + idempotency re-check). No-op on sqlite.
-                Tenant::whereKey($tenant->id)->lockForUpdate()->first();
+                $locked = Tenant::whereKey($tenant->id)->lockForUpdate()->first();
 
                 if ($existing = $this->existing($groupCode, $tenant->id)) {
                     return $existing;
+                }
+                // after the idempotency check so a retry of an already-saved order still succeeds; fresh row, not the session copy
+                if (! $locked?->isOpenNow()) {
+                    throw ValidationException::withMessages(['pay' => 'Toko sedang tutup. Buka toko di Pengaturan Toko untuk menerima pesanan walk-in.']);
                 }
 
                 $lines = $this->priceLines($tenant->id, $cart);
