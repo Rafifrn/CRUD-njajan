@@ -15,6 +15,7 @@ use App\Models\Minuman;
 use App\Models\Tenant;
 use App\Support\HomeTenants;
 use App\Support\MyOrders;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
@@ -55,13 +56,22 @@ Route::middleware(['auth'])->group(function () {
     })->name('home');
 
     // ORDER: etalase semua makanan & minuman + filter
-    Route::get('/order', function () {
-        // options are NOT embedded (one tenant could bloat this shared page): only a has_options flag, groups load on tap
-        $makanans = Makanan::with('tenant')->withExists('optionGroups as has_options')->orderable()->get();
-        $minumans = Minuman::with('tenant')->withExists('optionGroups as has_options')->orderable()->get();
-        $tenants = Tenant::where('is_active', true)->get();
+    Route::get('/order', function (Request $request) {
+        $tenants = Tenant::where('is_active', true)->orderBy('name')->get();
+        [$open, $closed] = $tenants->partition(fn (Tenant $t) => $t->isOpenNow());
 
-        return view('user.order', compact('makanans', 'minumans', 'tenants'));
+        // ?tenant= is only ever compared against known slugs in memory (never reaches SQL or the page unvalidated)
+        $slug = $request->query('tenant');
+        $selected = is_string($slug) ? $tenants->firstWhere('slug', $slug) : null;
+        // closed shops' products are hidden unless that shop is asked for explicitly (then read-only)
+        $readOnly = $selected && ! $selected->isOpenNow();
+        $ids = $readOnly ? [$selected->id] : $open->modelKeys();
+
+        // options are NOT embedded (one tenant could bloat this shared page): only a has_options flag, groups load on tap
+        $makanans = Makanan::with('tenant')->withExists('optionGroups as has_options')->orderable()->whereIn('tenant_id', $ids)->get();
+        $minumans = Minuman::with('tenant')->withExists('optionGroups as has_options')->orderable()->whereIn('tenant_id', $ids)->get();
+
+        return view('user.order', compact('makanans', 'minumans', 'open', 'closed', 'selected', 'readOnly'));
     })->name('order');
 
     // PESANAN: status order user yang login
