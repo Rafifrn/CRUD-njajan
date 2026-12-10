@@ -39,7 +39,8 @@ class TenantOrders extends Component
             ->where('tenant_id', $this->tenant->id)
             ->whereDate('order_date', $this->tanggal)
             ->whereIn('status', ['pending', 'diproses'])
-            ->orderBy('order_date', 'asc')
+            ->orderBy('queue_number')
+            ->orderBy('order_date')
             ->get();
     }
 

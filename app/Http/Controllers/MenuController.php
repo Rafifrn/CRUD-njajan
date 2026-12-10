@@ -102,6 +102,25 @@ class MenuController extends Controller
         ]);
     }
 
+    /**
+     * Option groups of ONE orderable product (active product of an active tenant). Display data only:
+     * checkout re-prices from the DB. Not cached so tenant edits show up immediately.
+     */
+    public function getItemOptions(string $kategori, int $id)
+    {
+        $model = match ($kategori) {
+            'makanan' => Makanan::class,
+            'minuman' => Minuman::class,
+            default => abort(404),
+        };
+        $item = $model::orderable()->with('optionGroups.options')->find($id) ?? abort(404);
+
+        return response()->json(['groups' => $item->optionGroups->filter(fn ($g) => $g->options->isNotEmpty())->map(fn ($g) => [
+            'id' => $g->id, 'name' => $g->name, 'selection' => $g->selection, 'required' => (bool) $g->is_required,
+            'options' => $g->options->map(fn ($o) => ['id' => $o->id, 'name' => $o->name, 'delta' => (int) $o->price_delta])->values(),
+        ])->values()]);
+    }
+
     public function getItemData($kategori, $id)
     {
         switch ($kategori) {

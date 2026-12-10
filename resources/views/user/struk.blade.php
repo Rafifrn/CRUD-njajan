@@ -38,12 +38,13 @@
         @foreach ($payment->orders as $order)
             <section class="border-t border-dashed border-warm-gray pt-3 mt-3">
                 <p class="font-bold">{{ $order->tenant->name ?? 'Tanpa tenant' }}</p>
+                @if ($order->queue_number)<p class="my-1">@include('partials.queue-number', ['order' => $order, 'size' => 'lg'])</p>@endif
                 <p class="text-xs mb-2 {{ $order->status === 'dibatalkan' ? 'text-red-800 font-bold' : 'text-warm-gray' }}">{{ $order->kode }} · {{ \App\Models\Order::statusLabel($order->status) }}</p>
                 @if ($isAdmin && $order->status === 'dibatalkan' && ($log = $order->cancelLog()))
                     <p class="text-xs text-red-800 mb-2">Dibatalkan oleh {{ $log->byUser->name ?? 'pengguna terhapus' }}: {{ $log->reason }}</p>
                 @endif
                 @foreach ($order->orderItems as $item)
-                    <div class="flex justify-between"><span>{{ $item->qty }}× {{ $item->name }}</span><span>Rp{{ number_format($item->subtotal, 0, ',', '.') }}</span></div>
+                    <div class="flex justify-between"><span>{{ $item->qty }}× {{ $item->name }}@if ($item->options_label)<span class="block text-xs text-warm-gray font-normal" data-item-options>{{ $item->options_label }}</span>@endif</span><span>Rp{{ number_format($item->subtotal, 0, ',', '.') }}</span></div>
                 @endforeach
                 <div class="flex justify-between font-bold pt-1 mt-1 border-t border-warm-sand"><span>Subtotal</span><span>Rp{{ number_format($order->total, 0, ',', '.') }}</span></div>
             </section>

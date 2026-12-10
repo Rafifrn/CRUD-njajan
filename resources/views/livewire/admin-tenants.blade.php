@@ -26,6 +26,22 @@
                     <input type="file" wire:model="logo" accept="image/*" class="w-full text-sm text-forest-shadow">
                     @error('logo') <p class="text-red-700 text-xs mt-1">{{ $message }}</p> @enderror
                 </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label for="adm-opens" class="block text-sm font-bold text-forest-shadow mb-2">Jam buka</label>
+                        <input id="adm-opens" type="time" wire:model="opensAt" class="field w-full">
+                        @error('opensAt') <p class="text-red-700 text-xs mt-1">{{ $message }}</p> @enderror
+                    </div>
+                    <div>
+                        <label for="adm-closes" class="block text-sm font-bold text-forest-shadow mb-2">Jam tutup</label>
+                        <input id="adm-closes" type="time" wire:model="closesAt" class="field w-full">
+                        @error('closesAt') <p class="text-red-700 text-xs mt-1">{{ $message }}</p> @enderror
+                    </div>
+                    <p class="col-span-2 text-xs text-warm-gray -mt-1">Waktu WIB. Kosongkan keduanya = selalu buka.</p>
+                </div>
+                <label class="flex items-center gap-2 text-sm text-forest-shadow">
+                    <input type="checkbox" wire:model="isTemporarilyClosed" class="rounded border-warm-sand"> Tutup sementara
+                </label>
                 <label class="flex items-center gap-2 text-sm text-forest-shadow">
                     <input type="checkbox" wire:model="isActive" class="rounded border-warm-sand"> Aktif
                 </label>
@@ -58,6 +74,7 @@
                             <td class="px-5 py-4">
                                 <p class="font-bold text-forest-shadow">{{ $t->name }}</p>
                                 <p class="text-xs text-warm-gray line-clamp-1">{{ $t->description }}</p>
+                                <p class="text-xs text-warm-gray mt-0.5">{{ $t->hasHours() ? 'Buka '.$t->hhmm($t->opens_at).'–'.$t->hhmm($t->closes_at) : 'Jam belum diatur' }} @include('partials.tenant-status', ['tenant' => $t])</p>
                             </td>
                             <td class="px-5 py-4 text-forest-shadow">{{ $t->makanans_count + $t->minumen_count }}</td>
                             <td class="px-5 py-4 text-forest-shadow">{{ $t->orders_count }}</td>

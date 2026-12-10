@@ -7,4 +7,10 @@ return [
      * Unset or invalid: counting starts "today" (see App\Services\RevenueReport::start()).
      */
     'revenue_start' => env('NJAJAN_REVENUE_START'),
+
+    /*
+     * Largest total of one order (per tenant), in rupiah. Must fit orders.total decimal(10,2) (99.999.999,99).
+     * Checkout and kasir reject anything above it up front with a 422 (OWASP: resource/business-logic limits).
+     */
+    'max_order_total' => (int) env('NJAJAN_MAX_ORDER_TOTAL', 99999999),
 ];

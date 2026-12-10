@@ -45,6 +45,10 @@
             <div class="c big">{{ Str::upper($order->tenant->name ?? 'NJAJAN') }}</div>
             <div class="c muted">dipesan lewat kasir NJAJAN</div>
             <div class="c"><span class="tag">WALK-IN</span></div>
+            @if ($order->queue_number)
+                <div class="c muted">NOMOR ANTRIAN</div>
+                <div class="c" style="font-size:30px;font-weight:700;line-height:1.1">No. {{ $order->queue_number }}</div>
+            @endif
             <hr>
             <div class="row"><span>No</span><span class="b">{{ $order->kode }}</span></div>
             <div class="row"><span>Tgl</span><span>{{ $order->order_date->format('d/m/Y H:i') }} WIB</span></div>
@@ -53,6 +57,7 @@
             <hr>
             @foreach ($order->orderItems as $item)
                 <div class="item-name">{{ $item->name }}</div>
+                @if ($item->options_label)<div class="muted" style="padding-left:2mm">{{ $item->options_label }}</div>@endif
                 <div class="row"><span>&nbsp;{{ $item->qty }} x {{ $rp($item->price) }}</span><span>{{ $rp($item->subtotal) }}</span></div>
             @endforeach
             <hr>

@@ -49,6 +49,11 @@
                 </div>
                 @error('qaPrice') <p id="qa-price-err" class="err">{{ $message }}</p> @enderror
             </div>
+            <div class="w-32">
+                <label for="qa-cal" class="text-xs font-semibold text-warm-gray">Kalori (kkal)</label>
+                <input id="qa-cal" wire:model="qaCalories" inputmode="numeric" class="field w-full mt-1 num @error('qaCalories') field-error @enderror" placeholder="250" @error('qaCalories') aria-invalid="true" aria-describedby="qa-cal-err" @enderror>
+                @error('qaCalories') <p id="qa-cal-err" class="err">{{ $message }}</p> @enderror
+            </div>
             <div class="w-40">
                 <label for="qa-cat" class="text-xs font-semibold text-warm-gray">Kategori</label>
                 <select id="qa-cat" wire:model="qaCategory" class="field w-full mt-1">
@@ -107,6 +112,10 @@
                             <p class="font-semibold leading-tight truncate">{{ $p['name'] }}</p>
                             <p class="text-sm text-warm-gray">{{ \App\Livewire\TenantProducts::CATEGORIES[$p['category']] ?? ucfirst($p['category']) }}</p>
                             <p class="font-bold num mt-0.5">Rp{{ number_format($p['price'], 0, ',', '.') }}</p>
+                            <p class="mt-1 flex flex-wrap gap-1.5 text-xs font-semibold text-mauve-bark">
+                                @if ($p['groups'])<span class="rounded-full bg-sage-mist px-2 py-0.5" data-chip-groups>{{ $p['groups'] }} grup opsi</span>@endif
+                                <span class="rounded-full bg-sage-mist px-2 py-0.5 num" data-chip-kcal>{{ $p['calories'] === null ? '— kkal' : number_format($p['calories'], 0, ',', '.').' kkal' }}</span>
+                            </p>
                         </div>
                         <div class="flex flex-col items-end gap-1.5 shrink-0">
                             {{-- Sold-out switch: saves instantly; text label always visible. A button (not a checkbox):
@@ -144,6 +153,7 @@
             <div class="absolute inset-0 bg-coffee-bean/50" wire:click="closeForm"></div>
             <form wire:submit="save" x-init="$nextTick(() => $el.querySelector('#f-name')?.focus())"
                   x-on:form-invalid.window="setTimeout(() => $el.querySelector('[aria-invalid=true]')?.focus(), 50)"
+                  x-on:focus-field.window="setTimeout(() => document.getElementById($event.detail.id)?.focus(), 60)"
                   class="absolute bottom-0 inset-x-0 max-h-[92vh] rounded-t-2xl sm:rounded-none sm:inset-y-0 sm:left-auto sm:right-0 sm:w-[440px] sm:max-h-none bg-white flex flex-col shadow-xl shadow-amber-900/20">
                 <div class="flex items-center justify-between px-5 py-4 border-b border-warm-sand/60">
                     <h2 id="form-title" class="text-xl">{{ $editId ? 'Ubah Menu' : 'Tambah Menu' }}</h2>
@@ -183,6 +193,15 @@
                     </div>
 
                     <div>
+                        <label for="f-cal" class="label">Kalori <span class="font-normal text-warm-gray">(kkal, wajib)</span></label>
+                        <div class="relative">
+                            <input id="f-cal" wire:model="calories" inputmode="numeric" class="field w-full pr-14 num @error('calories') field-error @enderror" placeholder="450" @error('calories') aria-invalid="true" aria-describedby="e-cal" @enderror>
+                            <span class="absolute right-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-warm-gray">kkal</span>
+                        </div>
+                        @error('calories') <p id="e-cal" class="err"><x-icon name="alert" class="w-4 h-4 shrink-0 mt-0.5" />{{ $message }}</p> @enderror
+                    </div>
+
+                    <div>
                         <span class="label">Foto <span class="font-normal text-warm-gray">(opsional)</span></span>
                         <div class="flex gap-4 items-start">
                             <div class="relative w-28 h-28 shrink-0 rounded-xl overflow-hidden grid place-items-center {{ $preview ? 'bg-sage-mist' : 'border-2 border-dashed border-field-line bg-sage-mist/40' }}">
@@ -216,6 +235,82 @@
                         <label for="f-desc" class="label">Deskripsi <span class="font-normal text-warm-gray">(opsional)</span></label>
                         <textarea id="f-desc" wire:model="description" rows="2" maxlength="500" class="field w-full @error('description') field-error @enderror" placeholder="Contoh: Pedas sedang, pakai telur"></textarea>
                         @error('description') <p class="err">{{ $message }}</p> @enderror
+                    </div>
+
+                    {{-- Opsi Tambahan: groups of options with price deltas (WCAG: every control has a name; groups are fieldsets) --}}
+                    <div role="group" aria-labelledby="opt-h" class="space-y-3" data-options-builder>
+                        <div>
+                            <h3 id="opt-h" class="label mb-0">Opsi Tambahan <span class="font-normal text-warm-gray">(opsional)</span></h3>
+                            <p class="text-xs text-warm-gray">Pelanggan memilih saat memesan, mis. Ukuran atau Topping. Harga opsi ditambahkan ke harga menu.</p>
+                        </div>
+                        @error('groups') <p class="err" role="alert">{{ $message }}</p> @enderror
+
+                        @foreach ($groups as $gi => $g)
+                            @php $gName = trim($g['name']) !== '' ? $g['name'] : 'tanpa nama '.($gi + 1); $filled = collect($g['options'])->contains(fn ($o) => trim($o['name']) !== ''); @endphp
+                            <fieldset wire:key="grp-{{ $g['k'] }}" class="rounded-xl border border-warm-sand bg-cream-canvas/50 p-3 space-y-3" data-group>
+                                <legend class="sr-only">Grup opsi {{ $gi + 1 }}: {{ $gName }}</legend>
+                                <div class="flex items-start gap-2">
+                                    <div class="flex-1">
+                                        <label for="g-{{ $gi }}-name" class="text-xs font-semibold text-warm-gray">Nama grup</label>
+                                        <input id="g-{{ $gi }}-name" wire:model="groups.{{ $gi }}.name" maxlength="40" class="field w-full mt-1 @error("groups.$gi.name") field-error @enderror" placeholder="mis. Ukuran, Topping, Level pedas" autocomplete="off" @error("groups.$gi.name") aria-invalid="true" aria-describedby="e-g-{{ $gi }}-name" @enderror>
+                                        @error("groups.$gi.name") <p id="e-g-{{ $gi }}-name" class="err">{{ $message }}</p> @enderror
+                                    </div>
+                                    <button type="button" wire:click="removeGroup({{ $gi }})" @if ($filled) wire:confirm="Hapus grup {{ $gName }} beserta opsinya?" @endif
+                                            class="mt-5 grid place-items-center w-11 h-11 shrink-0 rounded-lg text-red-700 hover:bg-red-50" aria-label="Hapus grup {{ $gName }}"><x-icon name="trash" /></button>
+                                </div>
+
+                                <div class="grid grid-cols-1 min-[400px]:grid-cols-2 gap-3 items-center">
+                                    <fieldset>
+                                        <legend class="sr-only">Cara memilih grup {{ $gName }}</legend>
+                                        <div class="grid grid-cols-2 gap-1 rounded-lg bg-white p-1 border border-field-line">
+                                            @foreach (['single' => 'Pilih satu', 'multiple' => 'Boleh banyak'] as $val => $lbl)
+                                                <label class="cursor-pointer">
+                                                    <input type="radio" name="sel-{{ $g['k'] }}" value="{{ $val }}" wire:model="groups.{{ $gi }}.selection" class="peer sr-only">
+                                                    <span class="flex items-center justify-center min-h-11 rounded-md text-sm font-semibold transition peer-checked:bg-coffee-bean peer-checked:text-amber-50 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-coffee-bean">{{ $lbl }}</span>
+                                                </label>
+                                            @endforeach
+                                        </div>
+                                    </fieldset>
+                                    <label class="flex items-center justify-between gap-3 min-h-11 cursor-pointer">
+                                        <span class="text-sm font-semibold">Wajib dipilih</span>
+                                        <input type="checkbox" role="switch" wire:model="groups.{{ $gi }}.required" class="peer sr-only">
+                                        <span class="relative shrink-0 w-12 h-7 rounded-full border-2 border-field-line bg-white transition peer-checked:bg-emerald-700 peer-checked:border-emerald-700 peer-focus-visible:outline-2 peer-focus-visible:outline-coffee-bean peer-focus-visible:outline-offset-2 after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:w-5 after:h-5 after:rounded-full after:bg-field-line after:transition-transform peer-checked:after:translate-x-5 peer-checked:after:bg-white"></span>
+                                    </label>
+                                </div>
+
+                                <ul class="space-y-2" aria-label="Opsi grup {{ $gName }}">
+                                    @foreach ($g['options'] as $oi => $o)
+                                        @php $oName = trim($o['name']) !== '' ? $o['name'] : 'tanpa nama '.($oi + 1); @endphp
+                                        <li wire:key="opt-{{ $o['k'] }}" class="flex items-start gap-2">
+                                            <div class="flex-1 min-w-0">
+                                                <input id="g-{{ $gi }}-o-{{ $oi }}-name" wire:model="groups.{{ $gi }}.options.{{ $oi }}.name" maxlength="40" aria-label="Nama opsi {{ $oi + 1 }} grup {{ $gName }}" class="field w-full py-2.5 @error("groups.$gi.options.$oi.name") field-error @enderror" placeholder="mis. Besar" autocomplete="off" @error("groups.$gi.options.$oi.name") aria-invalid="true" aria-describedby="e-g-{{ $gi }}-o-{{ $oi }}-name" @enderror>
+                                                @error("groups.$gi.options.$oi.name") <p id="e-g-{{ $gi }}-o-{{ $oi }}-name" class="err">{{ $message }}</p> @enderror
+                                            </div>
+                                            <div class="w-32 shrink-0">
+                                                <div class="relative">
+                                                    <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-warm-gray" aria-hidden="true">+Rp</span>
+                                                    <input id="g-{{ $gi }}-o-{{ $oi }}-delta" wire:model="groups.{{ $gi }}.options.{{ $oi }}.delta" inputmode="numeric" aria-label="Tambahan harga opsi {{ $oName }}, rupiah" class="field w-full pl-11 py-2.5 num @error("groups.$gi.options.$oi.delta") field-error @enderror" placeholder="0" @error("groups.$gi.options.$oi.delta") aria-invalid="true" aria-describedby="e-g-{{ $gi }}-o-{{ $oi }}-delta" @enderror>
+                                                </div>
+                                                @error("groups.$gi.options.$oi.delta") <p id="e-g-{{ $gi }}-o-{{ $oi }}-delta" class="err">{{ $message }}</p> @enderror
+                                            </div>
+                                            <button type="button" wire:click="removeOption({{ $gi }}, {{ $oi }})" class="grid place-items-center w-11 h-11 shrink-0 rounded-lg text-red-700 hover:bg-red-50" aria-label="Hapus opsi {{ $oName }}"><x-icon name="trash" /></button>
+                                        </li>
+                                    @endforeach
+                                </ul>
+                                @error("groups.$gi.options") <p class="err" role="alert">{{ $message }}</p> @enderror
+                                <button type="button" wire:click="addOption({{ $gi }})" class="btn btn-sm btn-soft min-h-11"><x-icon name="plus" class="w-4 h-4" /> Tambah opsi</button>
+                            </fieldset>
+                        @endforeach
+
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" wire:click="addGroup" class="btn btn-sm btn-outline min-h-11" data-add-group><x-icon name="plus" class="w-4 h-4" /> Tambah grup opsi</button>
+                            @if (count($groups) < 10)
+                                <span class="text-xs text-warm-gray w-full sm:w-auto">Mulai cepat:</span>
+                                @foreach (['Ukuran', 'Topping/Add on', 'Level pedas', 'Suhu'] as $quick)
+                                    <button type="button" wire:click="addGroup('{{ $quick }}')" class="chip chip-off">{{ $quick }}</button>
+                                @endforeach
+                            @endif
+                        </div>
                     </div>
 
                     <label class="flex items-center justify-between gap-3 min-h-11 cursor-pointer">

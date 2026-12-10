@@ -27,13 +27,19 @@ class AdminTenants extends Component
 
     public bool $isActive = true;
 
+    public string $opensAt = '';
+
+    public string $closesAt = '';
+
+    public bool $isTemporarilyClosed = false;
+
     protected function messages(): array
     {
         return [
             'image.max' => 'Ukuran gambar maksimal 1 MB.',
             'image.dimensions' => 'Gambar harus persegi (rasio 1:1).',
             'logo.max' => 'Ukuran logo maksimal 10 MB.',
-        ];
+        ] + Tenant::HOURS_MESSAGES;
     }
 
     protected function rules(): array
@@ -42,7 +48,7 @@ class AdminTenants extends Component
             'name' => 'required|min:2',
             'description' => 'nullable',
             'logo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:10240',
-        ];
+        ] + Tenant::HOURS_RULES;
     }
 
     public function edit(int $id): void
@@ -55,6 +61,9 @@ class AdminTenants extends Component
         $this->slug = $t->slug;
         $this->existingLogo = $t->logo ?? '';
         $this->isActive = (bool) $t->is_active;
+        $this->opensAt = $t->hhmm($t->opens_at) ?? '';
+        $this->closesAt = $t->hhmm($t->closes_at) ?? '';
+        $this->isTemporarilyClosed = $t->is_temporarily_closed;
         $this->logo = null;
     }
 
@@ -66,6 +75,9 @@ class AdminTenants extends Component
             'name' => $this->name,
             'description' => $this->description,
             'is_active' => $this->isActive,
+            'opens_at' => $this->opensAt ?: null,
+            'closes_at' => $this->closesAt ?: null,
+            'is_temporarily_closed' => $this->isTemporarilyClosed,
         ];
 
         if ($this->logo) {
@@ -99,7 +111,7 @@ class AdminTenants extends Component
 
     public function resetForm(): void
     {
-        $this->reset(['editId', 'name', 'description', 'slug', 'logo', 'existingLogo', 'isActive']);
+        $this->reset(['editId', 'name', 'description', 'slug', 'logo', 'existingLogo', 'isActive', 'opensAt', 'closesAt', 'isTemporarilyClosed']);
         $this->isActive = true;
     }
 

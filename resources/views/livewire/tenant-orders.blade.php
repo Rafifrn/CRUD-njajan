@@ -23,7 +23,9 @@
         @forelse ($ordersAktif as $order)
             <div class="card overflow-hidden {{ $order->isWalkIn() ? 'border-l-4 border-l-mauve-bark' : '' }}">
                 <div class="px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-warm-sand/60 bg-sage-mist/60">
-                    <div>
+                    <div class="flex flex-wrap items-center gap-y-1">
+                        @include('partials.queue-number', ['order' => $order, 'size' => 'lg'])
+                        <span class="mx-2 text-warm-gray">•</span>
                         <span class="font-bold text-forest-shadow text-lg">{{ $order->kode }}</span>
                         <span class="text-warm-gray mx-2">•</span>
                         <span class="text-forest-shadow">{{ $order->customer_label }}</span>
@@ -48,7 +50,7 @@
                     <ul class="space-y-2 text-sm text-forest-shadow">
                         @foreach ($order->orderItems as $item)
                             <li class="flex justify-between py-2 border-b border-warm-sand/40 last:border-0">
-                                <span class="font-medium">{{ $item->qty }}× {{ $item->name }}</span>
+                                <span class="font-medium">{{ $item->qty }}× {{ $item->name }}@if ($item->options_label)<span class="block text-xs text-warm-gray font-normal" data-item-options>{{ $item->options_label }}</span>@endif</span>
                                 <span class="font-bold">Rp{{ number_format($item->subtotal, 0, ',', '.') }}</span>
                             </li>
                         @endforeach
@@ -82,7 +84,9 @@
         @forelse ($ordersNonaktif as $order)
             <div class="card overflow-hidden opacity-70">
                 <div class="px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-warm-sand/60">
-                    <div>
+                    <div class="flex flex-wrap items-center gap-y-1">
+                        @include('partials.queue-number', ['order' => $order, 'size' => 'sm'])
+                        <span class="mx-2 text-warm-gray">•</span>
                         <span class="font-bold text-forest-shadow">{{ $order->kode }}</span>
                         <span class="text-warm-gray mx-2">•</span>
                         <span class="text-forest-shadow">{{ $order->customer_label }}</span>
@@ -102,7 +106,7 @@
                     <ul class="space-y-1 text-sm text-forest-shadow">
                         @foreach ($order->orderItems as $item)
                             <li class="flex justify-between">
-                                <span>{{ $item->qty }}× {{ $item->name }}</span>
+                                <span>{{ $item->qty }}× {{ $item->name }}@if ($item->options_label)<span class="block text-xs text-warm-gray font-normal" data-item-options>{{ $item->options_label }}</span>@endif</span>
                                 <span>Rp{{ number_format($item->subtotal, 0, ',', '.') }}</span>
                             </li>
                         @endforeach

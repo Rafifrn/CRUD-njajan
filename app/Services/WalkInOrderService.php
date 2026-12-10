@@ -49,10 +49,14 @@ class WalkInOrderService
         try {
             return DB::transaction(function () use ($kasir, $tenant, $cart, $customerName, $customerPhone, $method, $cashReceived, $groupCode) {
                 // Serialises kasir orders per tenant (Walk-in #N numbering + idempotency re-check). No-op on sqlite.
-                Tenant::whereKey($tenant->id)->lockForUpdate()->first();
+                $locked = Tenant::whereKey($tenant->id)->lockForUpdate()->first();
 
                 if ($existing = $this->existing($groupCode, $tenant->id)) {
                     return $existing;
+                }
+                // after the idempotency check so a retry of an already-saved order still succeeds; fresh row, not the session copy
+                if (! $locked?->isOpenNow()) {
+                    throw ValidationException::withMessages(['pay' => 'Toko sedang tutup. Buka toko di Pengaturan Toko untuk menerima pesanan walk-in.']);
                 }
 
                 $lines = $this->priceLines($tenant->id, $cart);
@@ -65,6 +69,7 @@ class WalkInOrderService
                     throw ValidationException::withMessages(['cashReceived' => 'Uang diterima tidak wajar.']);
                 }
 
+                $queue = QueueNumber::next($tenant->id);
                 $now = now();
                 $name = trim((string) $customerName);
                 if ($name === '') {
@@ -104,6 +109,7 @@ class WalkInOrderService
                         'product_type' => $l['type'],
                         'name' => $l['product']->name,
                         'price' => $l['price'],
+                        'options' => $l['options'],
                         'qty' => $l['qty'],
                         'subtotal' => $l['subtotal'],
                     ], $lines),
@@ -111,6 +117,8 @@ class WalkInOrderService
                     'status' => 'pending',
                     'payment_status' => 'paid',
                     'order_date' => $now,
+                    'queue_date' => $queue['date'],
+                    'queue_number' => $queue['number'],
                 ]);
 
                 foreach ($lines as $l) {
@@ -119,6 +127,8 @@ class WalkInOrderService
                         'product_id' => $l['product']->id,
                         'name' => $l['product']->name,
                         'price' => $l['price'],
+                        'unit_price' => $l['price'],
+                        'options' => $l['options'],
                         'qty' => $l['qty'],
                         'subtotal' => $l['subtotal'],
                     ]);
@@ -152,8 +162,9 @@ class WalkInOrderService
             if (! in_array($type, ['makanan', 'minuman'], true)) {
                 throw ValidationException::withMessages(['cart' => 'Ada menu yang tidak valid.']);
             }
-            $key = $type.':'.(int) $line['id'];
-            $merged[$key] ??= ['type' => $type, 'id' => (int) $line['id'], 'qty' => 0];
+            $ids = OptionPricing::normalize($line['options'] ?? []);
+            $key = $type.':'.(int) $line['id'].':'.implode('.', $ids);
+            $merged[$key] ??= ['type' => $type, 'id' => (int) $line['id'], 'qty' => 0, 'options' => $ids];
             $merged[$key]['qty'] += (int) $line['qty'];
         }
         if (! $merged) {
@@ -161,6 +172,8 @@ class WalkInOrderService
         }
 
         $lines = [];
+        $max = (int) config('njajan.max_order_total');
+        $sum = 0;
         foreach ($merged as $m) {
             $model = $m['type'] === 'makanan' ? Makanan::class : Minuman::class;
             // another tenant's id is simply "not found"
@@ -176,8 +189,13 @@ class WalkInOrderService
                 throw ValidationException::withMessages(['cart' => "Jumlah {$product->name} harus 1–".self::MAX_QTY.'.']);
             }
 
-            $price = (int) round((float) $product->price);
-            $lines[] = ['type' => $m['type'], 'product' => $product, 'qty' => $m['qty'], 'price' => $price, 'subtotal' => $price * $m['qty']];
+            $picked = OptionPricing::resolve($product, $m['options']);
+            $price = (int) round((float) $product->price) + $picked['delta'];
+            $sum += $price * $m['qty'];
+            if ($price * $m['qty'] > $max || $sum > $max) {
+                throw ValidationException::withMessages(['cart' => 'Total pesanan melebihi batas Rp'.number_format($max, 0, ',', '.').'. Kurangi jumlah atau menu.']);
+            }
+            $lines[] = ['type' => $m['type'], 'product' => $product, 'qty' => $m['qty'], 'price' => $price, 'options' => $picked['snapshot'] ?: null, 'subtotal' => $price * $m['qty']];
         }
 
         return $lines;

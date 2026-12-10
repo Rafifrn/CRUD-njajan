@@ -6,11 +6,15 @@ use App\Models\Makanan;
 use App\Models\Minuman;
 use App\Models\Order;
 use App\Models\Payment;
+use App\Models\Tenant;
+use App\Services\OptionPricing;
+use App\Services\QueueNumber;
 use App\Support\SafeLog;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class CheckoutController extends Controller
 {
@@ -26,13 +30,22 @@ class CheckoutController extends Controller
             'items.*.product_type' => 'required|in:makanan,minuman',
             'items.*.id' => 'required|integer',
             'items.*.qty' => 'required|integer|min:1|max:'.self::MAX_QTY,
+            'items.*.options' => 'nullable|array|max:30',
+            'items.*.options.*' => 'integer',
         ]);
 
         $user = $request->user();
 
-        // Gabungkan baris duplikat (produk sama) lalu batasi qty total per produk
+        // Gabungkan baris duplikat (produk + opsi sama) lalu batasi qty total per baris.
+        // Hanya id opsi yang dipercaya dari klien; harga/delta selalu dari DB.
         $items = collect($validated['items'])
-            ->groupBy(fn ($i) => $i['product_type'].':'.$i['id'])
+            ->map(fn ($i) => [
+                'product_type' => $i['product_type'],
+                'id' => (int) $i['id'],
+                'qty' => (int) $i['qty'],
+                'options' => OptionPricing::normalize($i['options'] ?? []),
+            ])
+            ->groupBy(fn ($i) => $i['product_type'].':'.$i['id'].':'.implode('.', $i['options']))
             ->map(fn ($lines) => [...$lines->first(), 'qty' => (int) $lines->sum('qty')])
             ->values();
 
@@ -45,6 +58,8 @@ class CheckoutController extends Controller
 
         // Susun item + ambil tenant_id dari produk
         $prepared = [];
+        $max = (int) config('njajan.max_order_total');
+        $perTenant = [];
         foreach ($items as $item) {
             $product = $item['product_type'] === 'makanan'
                 ? ($makanans[$item['id']] ?? null)
@@ -60,11 +75,25 @@ class CheckoutController extends Controller
                 return $this->reject("Jumlah {$product->name} maksimal ".self::MAX_QTY.'.');
             }
 
+            try {
+                $picked = OptionPricing::resolve($product, $item['options']);
+            } catch (ValidationException $e) {
+                return $this->reject($e->validator->errors()->first());
+            }
+
+            $unit = (int) round((float) $product->price) + $picked['delta'];
+            // reject before the transaction: one tenant's order must fit orders.total (line subtotal and running sum)
+            $perTenant[$product->tenant_id] = ($perTenant[$product->tenant_id] ?? 0) + $unit * $item['qty'];
+            if ($unit * $item['qty'] > $max || $perTenant[$product->tenant_id] > $max) {
+                return $this->reject('Total pesanan untuk '.($product->tenant?->name ?? 'toko').' melebihi batas Rp'.number_format($max, 0, ',', '.').'.');
+            }
             $prepared[] = [
                 'product_type' => $item['product_type'],
                 'product' => $product,
                 'qty' => $item['qty'],
-                'subtotal' => $product->price * $item['qty'],
+                'unit_price' => $unit,
+                'options' => $picked['snapshot'] ?: null,
+                'subtotal' => $unit * $item['qty'],
             ];
         }
 
@@ -73,11 +102,22 @@ class CheckoutController extends Controller
         try {
             DB::beginTransaction();
 
-            // Pecah per tenant
-            $byTenant = collect($prepared)->groupBy(fn ($i) => $i['product']->tenant_id);
+            // Pecah per tenant. Kunci baris tenant berurutan id naik (cegah deadlock antar checkout) —
+            // kunci ini juga yang menserialkan nomor antrian per tenant.
+            $byTenant = collect($prepared)->groupBy(fn ($i) => $i['product']->tenant_id)->sortKeys();
+            $tenants = Tenant::whereIn('id', $byTenant->keys())->orderBy('id')->lockForUpdate()->get();
+
+            // Cek buka/tutup pada baris tenant yang baru dikunci (bukan salinan lama): toko yang tutup
+            // di tengah checkout tidak boleh lolos.
+            if ($closed = $tenants->first(fn (Tenant $t) => ! $t->isOpenNow())) {
+                DB::rollBack();
+
+                return $this->reject("Toko {$closed->name} sedang tutup.");
+            }
 
             $orders = [];
             foreach ($byTenant as $tenantId => $tenantItems) {
+                $queue = QueueNumber::next($tenantId);
                 $total = $tenantItems->sum('subtotal');
 
                 $order = Order::create([
@@ -89,7 +129,8 @@ class CheckoutController extends Controller
                         'id' => $i['product']->id,
                         'product_type' => $i['product_type'],
                         'name' => $i['product']->name,
-                        'price' => (float) $i['product']->price,
+                        'price' => $i['unit_price'],
+                        'options' => $i['options'],
                         'qty' => $i['qty'],
                         'subtotal' => $i['subtotal'],
                     ])->all(),
@@ -97,6 +138,8 @@ class CheckoutController extends Controller
                     'status' => 'pending',
                     'payment_status' => 'unpaid',
                     'order_date' => now(),
+                    'queue_date' => $queue['date'],
+                    'queue_number' => $queue['number'],
                 ]);
 
                 foreach ($tenantItems as $i) {
@@ -104,7 +147,9 @@ class CheckoutController extends Controller
                         'product_type' => $i['product_type'],
                         'product_id' => $i['product']->id,
                         'name' => $i['product']->name,
-                        'price' => $i['product']->price,
+                        'price' => $i['unit_price'],
+                        'unit_price' => $i['unit_price'],
+                        'options' => $i['options'],
                         'qty' => $i['qty'],
                         'subtotal' => $i['subtotal'],
                     ]);
@@ -146,7 +191,7 @@ class CheckoutController extends Controller
             'success' => true,
             'message' => 'Pesanan berhasil dibuat dan otomatis terbayar.',
             'payment_group' => $groupCode,
-            'orders' => collect($orders)->map(fn ($o) => ['id' => $o->id, 'kode' => $o->kode, 'tenant' => $o->tenant->name, 'total' => $o->total]),
+            'orders' => collect($orders)->map(fn ($o) => ['id' => $o->id, 'kode' => $o->kode, 'tenant' => $o->tenant->name, 'queue_number' => $o->queue_number, 'total' => $o->total]),
             'redirect_url' => route('payment.success', ['groupCode' => $groupCode]),
         ]);
     }

@@ -60,6 +60,8 @@ class TenantKasir extends Component
             'cart.*.type' => 'required|in:makanan,minuman',
             'cart.*.id' => 'required|integer',
             'cart.*.qty' => 'required|integer|min:1|max:'.WalkInOrderService::MAX_QTY,
+            'cart.*.options' => 'nullable|array|max:30',
+            'cart.*.options.*' => 'integer',
             'customerName' => 'nullable|string|max:50',
             'customerPhone' => ['nullable', 'regex:/^(\+62|62|0)8[0-9]{7,12}$/'],
             'method' => 'required|in:'.implode(',', WalkInOrderService::METHODS),
@@ -77,6 +79,8 @@ class TenantKasir extends Component
             'cart.*.qty' => 'Jumlah per menu harus 1–'.WalkInOrderService::MAX_QTY.'.',
             'cart.*.type' => 'Ada menu yang tidak valid. Muat ulang halaman kasir.',
             'cart.*.id' => 'Ada menu yang tidak valid. Muat ulang halaman kasir.',
+            'cart.*.options' => 'Pilihan opsi tidak valid. Muat ulang halaman kasir.',
+            'cart.*.options.*' => 'Pilihan opsi tidak valid. Muat ulang halaman kasir.',
             'customerName.max' => 'Nama pelanggan maksimal 50 karakter.',
             'customerPhone.regex' => 'No. HP tidak valid. Contoh: 081234567890.',
             'cashReceived.required_if' => 'Isi uang diterima.',
@@ -104,12 +108,17 @@ class TenantKasir extends Component
             'price' => (int) round((float) $p->price),
             'cat' => $cat,
             'available' => (bool) $p->is_available && $p->price !== null,
+            'calories' => $p->calories,
+            'groups' => $p->optionGroups->filter(fn ($g) => $g->options->isNotEmpty())->map(fn ($g) => [
+                'id' => $g->id, 'name' => $g->name, 'selection' => $g->selection, 'required' => (bool) $g->is_required,
+                'options' => $g->options->map(fn ($o) => ['id' => $o->id, 'name' => $o->name, 'delta' => (int) $o->price_delta])->values()->all(),
+            ])->values()->all(),
             'img' => $p->image ? (str_starts_with($p->image, 'http') ? $p->image : asset('storage/'.$p->image)) : null,
         ];
 
-        return Makanan::where('tenant_id', $tid)->orderBy('name')->get()
+        return Makanan::with('optionGroups.options')->where('tenant_id', $tid)->orderBy('name')->get()
             ->map(fn ($p) => $map($p, 'makanan', $p->category === 'jajanan' ? 'Jajanan' : 'Makanan'))
-            ->concat(Minuman::where('tenant_id', $tid)->orderBy('name')->get()->map(fn ($p) => $map($p, 'minuman', 'Minuman')))
+            ->concat(Minuman::with('optionGroups.options')->where('tenant_id', $tid)->orderBy('name')->get()->map(fn ($p) => $map($p, 'minuman', 'Minuman')))
             ->values()->all();
     }
 

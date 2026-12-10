@@ -51,8 +51,9 @@ Route::middleware(['auth'])->group(function () {
 
     // ORDER: etalase semua makanan & minuman + filter
     Route::get('/order', function () {
-        $makanans = Makanan::with('tenant')->orderable()->get();
-        $minumans = Minuman::with('tenant')->orderable()->get();
+        // options are NOT embedded (one tenant could bloat this shared page): only a has_options flag, groups load on tap
+        $makanans = Makanan::with('tenant')->withExists('optionGroups as has_options')->orderable()->get();
+        $minumans = Minuman::with('tenant')->withExists('optionGroups as has_options')->orderable()->get();
         $tenants = Tenant::where('is_active', true)->get();
 
         return view('user.order', compact('makanans', 'minumans', 'tenants'));
@@ -72,6 +73,9 @@ Route::middleware(['auth'])->group(function () {
 
     // Detail item (dipakai menu order)
     Route::get('/item/{kategori}/{id}', [MenuController::class, 'getItemData']);
+
+    // Opsi satu produk (dimuat saat pelanggan membuka sheet opsi di /order)
+    Route::get('/item/{kategori}/{id}/options', [MenuController::class, 'getItemOptions'])->whereNumber('id');
 });
 
 /*
@@ -108,6 +112,7 @@ Route::middleware(['auth', 'tenant'])->prefix('tenant')->group(function () {
     Route::view('/products', 'tenant.products')->name('tenant.products');
     Route::view('/kasir', 'tenant.kasir')->name('tenant.kasir');
     Route::get('/kasir/struk/{order:kode}', KasirReceiptController::class)->name('tenant.kasir.struk');
+    Route::view('/toko', 'tenant.toko')->name('tenant.toko');
     Route::view('/omzet', 'tenant.omzet')->name('tenant.omzet');
     Route::get('/omzet/export', [RevenueExportController::class, 'tenant'])->middleware('throttle:10,1')->name('tenant.omzet.export');
 });
