@@ -26,7 +26,7 @@ COPY docker/php/opcache.ini /usr/local/etc/php/conf.d/zz-app.ini
 COPY docker/php/entrypoint.sh /usr/local/bin/entrypoint
 RUN rm -f public/storage \
  && ln -s ../storage/app/public public/storage \
- && mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs storage/app/public bootstrap/cache \
+ && mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs storage/app/public storage/app/livewire-tmp bootstrap/cache \
  && php artisan package:discover --ansi \
  && chown -R www-data:www-data storage bootstrap/cache \
  && chmod +x /usr/local/bin/entrypoint

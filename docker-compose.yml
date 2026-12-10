@@ -7,8 +7,13 @@ services:
       context: .
       target: app
     env_file: .env
+    environment:
+      # Livewire temp uploads must be visible to every replica: the upload request and the
+      # following component update are round-robined by Caddy to different app containers.
+      LIVEWIRE_TEMPORARY_FILE_UPLOAD_DISK: livewire_tmp
     volumes:
       - storage-public:/var/www/html/storage/app/public
+      - livewire-tmp:/var/www/html/storage/app/livewire-tmp
     depends_on:
       mysql:
         condition: service_healthy
@@ -121,6 +126,7 @@ services:
 volumes:
   mysql-data:
   storage-public:
+  livewire-tmp:
   caddy-data:
   caddy-config:
   prometheus-data:
