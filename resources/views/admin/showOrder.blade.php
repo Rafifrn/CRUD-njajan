@@ -17,11 +17,11 @@
     <h4>Daftar Item:</h4>
     <ul>
         @foreach ($order->orderItems as $item)
-            <li>{{ $item->name }}@if ($item->options_label) ({{ $item->options_label }})@endif - {{ $item->qty }} x Rp{{ number_format($item->price) }} = Rp{{ number_format($item->subtotal) }}</li>
+            <li>{{ $item->name }}@if ($item->options_label) ({{ $item->options_label }})@endif - {{ $item->qty }} x Rp{{ number_format($item->price, 0, ',', '.') }} = Rp{{ number_format($item->subtotal, 0, ',', '.') }}</li>
         @endforeach
     </ul>
 
-    <p><strong>Total:</strong> Rp{{ number_format($order->total) }}</p>
+    <p><strong>Total:</strong> Rp{{ number_format($order->total, 0, ',', '.') }}</p>
     @if ($order->status !== 'selesai')
     <form action="{{ route('admin.orders.updateStatus', $order->id) }}" method="POST" onsubmit="return confirm('Tandai pesanan sebagai selesai?')">
         @csrf

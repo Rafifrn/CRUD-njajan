@@ -20,12 +20,12 @@
                 <ul>
                     @foreach ($order->items as $item)
                         <li>
-                            {{ $item['name'] }} ({{ $item['quantity'] }} x Rp{{ number_format($item['price']) }}) 
-                            = Rp{{ number_format($item['subtotal']) }}
+                            {{ $item['name'] }} ({{ $item['quantity'] }} x Rp{{ number_format($item['price'], 0, ',', '.') }}) 
+                            = Rp{{ number_format($item['subtotal'], 0, ',', '.') }}
                         </li>
                     @endforeach
                 </ul>
-                <p><strong>Total:</strong> Rp{{ number_format($order->total) }}</p>
+                <p><strong>Total:</strong> Rp{{ number_format($order->total, 0, ',', '.') }}</p>
                 <p><strong>Status:</strong> {{ ucfirst($order->status) }}</p>
             </div>
         </div>

@@ -279,7 +279,7 @@
                     </div>
                     <p class="text-right"><span class="block text-xs text-warm-gray">Total</span><span class="font-bold text-xl num" aria-live="polite" x-text="rp(optUnit * (opt?.qty || 0))"></span></p>
                 </div>
-                <button type="button" class="btn btn-primary w-full min-h-14 font-bold" :disabled="!!optMissing" @click="addOpt()" x-text="optMissing ? 'Pilih ' + optMissing.name + ' dulu' : 'Tambah ke pesanan — ' + rp(optUnit * opt.qty)"></button>
+                <button type="button" class="btn btn-primary w-full min-h-14 font-bold" :disabled="!!optMissing" @click="addOpt()" x-text="!opt ? '' : optMissing ? 'Pilih ' + optMissing.name + ' dulu' : 'Tambah ke pesanan — ' + rp(optUnit * opt.qty)"></button>
             </div>
         </div>
     </div>
