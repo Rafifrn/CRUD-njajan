@@ -21,6 +21,28 @@ class AdminOrders extends Component
 
     public string $cancelReason = '';
 
+    /** Order shown in the detail dialog (admin may view any order; the boot trait guards every request). */
+    public ?int $detailId = null;
+
+    public function showDetail(int $orderId): void
+    {
+        $this->detailId = Order::findOrFail($orderId)->id;
+    }
+
+    public function closeDetail(): void
+    {
+        $this->detailId = null;
+    }
+
+    #[Computed]
+    public function detail(): ?Order
+    {
+        return $this->detailId
+            ? Order::with(['tenant', 'user', 'creator', 'orderItems', 'payment.receiver', 'statusLogs' => fn ($q) => $q->with('byUser')->orderBy('id')])
+                ->find($this->detailId)
+            : null;
+    }
+
     public function updatingSearch(): void
     {
         $this->resetPage();
@@ -89,6 +111,7 @@ class AdminOrders extends Component
         return view('livewire.admin-orders', [
             'orders' => $orders,
             'tenants' => $this->tenants(),
+            'detail' => $this->detail(),
         ]);
     }
 }

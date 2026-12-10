@@ -45,6 +45,17 @@ class Payment extends Model
         };
     }
 
+    public function statusLabel(): string
+    {
+        return match ($this->status) {
+            'paid' => 'Lunas',
+            'pending' => 'Menunggu pembayaran',
+            'expired' => 'Kedaluwarsa',
+            'failed' => 'Gagal',
+            default => ucfirst((string) $this->status),
+        };
+    }
+
     public function orders()
     {
         return $this->hasMany(Order::class, 'payment_group', 'group_code');

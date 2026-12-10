@@ -30,6 +30,19 @@ class Order extends Model
 
     public const SOURCE_WALK_IN = 'walk_in';
 
+    public const STATUS_LABELS = ['pending' => 'Menunggu', 'diproses' => 'Diproses', 'selesai' => 'Selesai', 'dibatalkan' => 'Dibatalkan'];
+
+    public static function statusLabel(?string $status): string
+    {
+        return self::STATUS_LABELS[$status] ?? ucfirst((string) $status);
+    }
+
+    /** The audit row that cancelled this order (reason + who), if any. Expects statusLogs to be loaded. */
+    public function cancelLog(): ?OrderStatusLog
+    {
+        return $this->statusLogs->where('to_status', 'dibatalkan')->sortByDesc('id')->first();
+    }
+
     protected $casts = [
         'items' => 'array',
         'order_date' => 'datetime',

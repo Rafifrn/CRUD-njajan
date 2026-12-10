@@ -73,11 +73,11 @@
                                 </div>
                             @endif
                         </td>
-                        <td class="px-5 py-4 text-right">
+                        <td class="px-5 py-4 text-right whitespace-nowrap">
+                            <button type="button" class="text-forest-shadow hover:underline font-bold text-xs min-h-9 px-1" wire:click="showDetail({{ $order->id }})"
+                                    aria-label="Detail {{ $order->kode }}">Detail</button>
                             @if ($order->payment_status === 'paid' && $order->payment_group)
-                                <a href="{{ route('struk', $order->payment_group) }}" class="text-forest-shadow hover:text-forest-shadow/80 font-bold text-xs">Struk</a>
-                            @else
-                                <span class="text-warm-gray text-xs">-</span>
+                                <a href="{{ route('struk', $order->payment_group) }}" class="text-forest-shadow hover:text-forest-shadow/80 font-bold text-xs ml-2">Struk</a>
                             @endif
                         </td>
                     </tr>
@@ -91,6 +91,80 @@
     <div>
         {{ $orders->links() }}
     </div>
+
+    {{-- Order detail: source, cashier, payment (cash/change) and the status audit trail (GAP-1) --}}
+    @if ($detail)
+        @php
+            $rp = fn ($n) => 'Rp'.number_format((float) $n, 0, ',', '.');
+            $pay = $detail->payment;
+            $cancel = $detail->cancelLog();
+        @endphp
+        <div class="fixed inset-0 z-[60] grid place-items-end sm:place-items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="detail-t"
+             wire:key="detail-{{ $detail->id }}" x-data x-trap.noscroll="true" @keydown.escape.window="$wire.closeDetail()">
+            <div class="absolute inset-0 bg-coffee-bean/60" wire:click="closeDetail"></div>
+            <div class="relative bg-white w-full sm:max-w-lg max-h-[90vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl p-6 text-sm">
+                <div class="flex items-start justify-between gap-3">
+                    <div class="min-w-0">
+                        <h2 id="detail-t" class="text-xl break-all">{{ $detail->kode }}</h2>
+                        <p class="text-warm-gray">{{ $detail->order_date->translatedFormat('d M Y H:i') }} · {{ $detail->tenant->name ?? 'Tenant terhapus' }}</p>
+                    </div>
+                    <button type="button" class="grid place-items-center w-11 h-11 rounded-lg hover:bg-sage-mist shrink-0" wire:click="closeDetail" aria-label="Tutup detail">✕</button>
+                </div>
+
+                @if ($cancel)
+                    <div class="mt-4 rounded-xl bg-red-50 border border-red-200 p-3 text-red-900" role="note">
+                        <p class="font-bold">Dibatalkan oleh {{ $cancel->byUser->name ?? 'pengguna terhapus' }} · {{ $cancel->created_at?->translatedFormat('d M Y H:i') }}</p>
+                        <p class="mt-1 break-words">Alasan: {{ $cancel->reason ?? '-' }}</p>
+                    </div>
+                @endif
+
+                <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 mt-4">
+                    <dt class="text-warm-gray">Sumber</dt><dd class="font-semibold">{{ $detail->isWalkIn() ? 'Walk-in (kasir)' : 'Online' }}</dd>
+                    <dt class="text-warm-gray">Pelanggan</dt><dd class="font-semibold break-words">{{ $detail->customer_label }}</dd>
+                    @if ($detail->isWalkIn())
+                        <dt class="text-warm-gray">Kasir</dt><dd class="font-semibold">{{ $detail->creator->name ?? 'pengguna terhapus' }}</dd>
+                    @endif
+                    <dt class="text-warm-gray">Status</dt><dd>@include('partials.order-status', ['status' => $detail->status])</dd>
+                    <dt class="text-warm-gray">Pembayaran</dt>
+                    <dd class="font-semibold">{{ $detail->payment_status === 'paid' ? 'Lunas' : 'Belum lunas' }}{{ $pay ? ' · '.$pay->methodLabel() : '' }}</dd>
+                    @if ($pay && $pay->method === 'cash')
+                        <dt class="text-warm-gray">Uang diterima</dt><dd class="font-semibold num">{{ $rp($pay->cash_received) }}</dd>
+                        <dt class="text-warm-gray">Kembalian</dt><dd class="font-semibold num">{{ $rp($pay->change_amount) }}</dd>
+                    @endif
+                    @if ($pay?->receiver && $pay->receiver->id !== $detail->created_by)
+                        <dt class="text-warm-gray">Diterima oleh</dt><dd class="font-semibold">{{ $pay->receiver->name }}</dd>
+                    @endif
+                </dl>
+
+                <h3 class="font-bold mt-5 mb-2">Item</h3>
+                <ul class="space-y-1">
+                    @foreach ($detail->orderItems as $item)
+                        <li class="flex justify-between gap-3"><span class="break-words">{{ $item->qty }}× {{ $item->name }}</span><span class="num shrink-0">{{ $rp($item->subtotal) }}</span></li>
+                    @endforeach
+                    <li class="flex justify-between font-bold border-t border-warm-sand pt-1 mt-1"><span>Total</span><span class="num">{{ $rp($detail->total) }}</span></li>
+                </ul>
+
+                <h3 class="font-bold mt-5 mb-2">Riwayat status</h3>
+                @if ($detail->statusLogs->isEmpty())
+                    <p class="text-warm-gray">Belum ada riwayat (pesanan lama).</p>
+                @else
+                    <ol class="space-y-2 border-l-2 border-warm-sand pl-4">
+                        @foreach ($detail->statusLogs as $log)
+                            <li>
+                                <p class="font-semibold">
+                                    {{ $log->from_status ? \App\Models\Order::statusLabel($log->from_status).' → ' : 'Dibuat · ' }}{{ \App\Models\Order::statusLabel($log->to_status) }}
+                                </p>
+                                <p class="text-warm-gray">{{ $log->created_at?->translatedFormat('d M Y H:i') }} · {{ $log->byUser->name ?? 'Sistem' }}</p>
+                                @if ($log->reason)
+                                    <p class="break-words">Alasan: {{ $log->reason }}</p>
+                                @endif
+                            </li>
+                        @endforeach
+                    </ol>
+                @endif
+            </div>
+        </div>
+    @endif
 
     {{-- Admin cancel dialog: reason required, written to order_status_logs --}}
     <div x-show="cancelId" x-cloak class="fixed inset-0 z-[60] grid place-items-end sm:place-items-center sm:p-4" role="alertdialog" aria-modal="true" aria-labelledby="cancel-t" @keydown.escape.window="cancelId = null">
