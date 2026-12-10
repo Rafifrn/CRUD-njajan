@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Event;
 use Livewire\Livewire;
 
 /** Boba-tea style product: Ukuran (single, required) + Topping (multiple, optional). */
-function optionProduct(?App\Models\Tenant $tenant = null, array $attrs = []): array
+function optionProduct(?Tenant $tenant = null, array $attrs = []): array
 {
     $tenant ??= makeTenant();
     $tea = makeMinuman($tenant, $attrs + ['name' => 'Milk Tea', 'price' => 15000, 'calories' => 450]);
@@ -151,8 +151,8 @@ test('halaman sukses, pesanan, struk dan antrian menampilkan opsi terpilih', fun
     $this->actingAs($user)->get('/pesanan')->assertSee('Ukuran: Besar')->assertSee('Topping: Boba banyak');
     $this->actingAs($user)->get(route('struk', $order->payment_group))->assertSee('Ukuran: Besar');
     $this->actingAs(makeKasir($tenant))->get('/tenant/orders')->assertOk();
-    Livewire::actingAs(makeKasir($tenant))->test(App\Livewire\TenantOrders::class)->assertSee('Ukuran: Besar');
-    Livewire::actingAs(makeUser('admin'))->test(App\Livewire\AdminOrders::class)->call('showDetail', $order->id)->assertSee('Topping: Boba banyak');
+    Livewire::actingAs(makeKasir($tenant))->test(TenantOrders::class)->assertSee('Ukuran: Besar');
+    Livewire::actingAs(makeUser('admin'))->test(AdminOrders::class)->call('showDetail', $order->id)->assertSee('Topping: Boba banyak');
     $this->actingAs(makeUser('admin'))->get(route('admin.orders.show', $order))->assertSee('Boba banyak');
 });
 
@@ -213,4 +213,170 @@ test('kasir: tidak bisa memakai opsi produk tenant lain', function () {
         ->set('method', 'cash')->set('cashReceived', 100000)
         ->call('pay')->assertHasErrors('cart');
     expect(Order::count())->toBe(0);
+});
+
+// --- tenant builder (TenantProducts) -------------------------------------------
+
+use App\Livewire\AdminOrders;
+use App\Livewire\TenantOrders;
+use App\Livewire\TenantProducts;
+use App\Models\Tenant;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+
+function builder($kasir)
+{
+    return Livewire::actingAs($kasir)->test(TenantProducts::class);
+}
+
+function fillBasics($c, string $name = 'Milk Tea')
+{
+    return $c->set('category', 'minuman')->set('name', $name)->set('price', '15000')->set('calories', '450');
+}
+
+function teaGroups(): array
+{
+    return [
+        ['id' => null, 'k' => 'a', 'name' => 'Ukuran', 'selection' => 'single', 'required' => true, 'options' => [
+            ['id' => null, 'k' => 'a1', 'name' => 'Kecil', 'delta' => '0'],
+            ['id' => null, 'k' => 'a2', 'name' => 'Besar', 'delta' => '3.000'],
+        ]],
+        ['id' => null, 'k' => 'b', 'name' => 'Topping', 'selection' => 'multiple', 'required' => false, 'options' => [
+            ['id' => null, 'k' => 'b1', 'name' => 'Boba banyak', 'delta' => '2000'],
+            ['id' => null, 'k' => 'b2', 'name' => 'Pudding', 'delta' => '2000'],
+        ]],
+    ];
+}
+
+test('tenant membuat menu dengan kalori dan dua grup opsi', function () {
+    $tenant = makeTenant();
+
+    fillBasics(builder(makeKasir($tenant))->call('create'))->set('groups', teaGroups())->call('save')->assertHasNoErrors();
+
+    $tea = Minuman::firstWhere('tenant_id', $tenant->id);
+    $groups = $tea->optionGroups()->with('options')->get();
+    expect($tea->calories)->toBe(450)
+        ->and($groups->pluck('name')->all())->toBe(['Ukuran', 'Topping'])
+        ->and($groups[0]->is_required)->toBeTrue()->and($groups[1]->selection)->toBe('multiple')
+        ->and($groups[0]->options->pluck('price_delta')->all())->toBe([0, 3000]);
+});
+
+test('kalori wajib 0..5000 (form dan tambah cepat)', function () {
+    $kasir = makeKasir(makeTenant());
+
+    foreach (['', 'abc', '-1', '5001', '12.5'] as $bad) {
+        fillBasics(builder($kasir)->call('create'))->set('calories', $bad)->call('save')->assertHasErrors('calories');
+    }
+    fillBasics(builder($kasir)->call('create'))->set('calories', '0')->call('save')->assertHasNoErrors();
+
+    builder($kasir)->set('qaName', 'Es Jeruk')->set('qaPrice', '7000')->set('qaCalories', '')->call('quickAdd')->assertHasErrors('qaCalories');
+    builder($kasir)->set('qaName', 'Es Jeruk')->set('qaPrice', '7000')->set('qaCalories', '120')->call('quickAdd')->assertHasNoErrors();
+    expect(Minuman::where('name', 'Es Jeruk')->first())->toBeNull(); // category default is makanan
+    expect(Makanan::where('name', 'Es Jeruk')->first()->calories)->toBe(120);
+});
+
+test('tombol tambah/hapus grup dan opsi mengubah daftar', function () {
+    $c = builder(makeKasir(makeTenant()))->call('create')->call('addGroup', 'Ukuran');
+    expect($c->get('groups'))->toHaveCount(1)->and($c->get('groups.0.name'))->toBe('Ukuran')->and($c->get('groups.0.options'))->toHaveCount(1);
+
+    $c->call('addOption', 0)->call('addOption', 0)->call('removeOption', 0, 0);
+    expect($c->get('groups.0.options'))->toHaveCount(2);
+
+    $c->call('removeGroup', 0);
+    expect($c->get('groups'))->toBe([]);
+});
+
+test('batas: maks 10 grup dan 20 opsi per grup', function () {
+    $c = builder(makeKasir(makeTenant()))->call('create');
+    foreach (range(1, 12) as $_) {
+        $c->call('addGroup');
+    }
+    expect($c->get('groups'))->toHaveCount(10);
+
+    foreach (range(1, 25) as $_) {
+        $c->call('addOption', 0);
+    }
+    expect($c->get('groups.0.options'))->toHaveCount(20);
+
+    $groups = $c->get('groups');
+    $groups[] = $groups[0];
+    $c->set('groups', $groups);
+    fillBasics($c)->call('save')->assertHasErrors('groups');
+});
+
+test('validasi grup: nama wajib, minimal 1 opsi, harga delta, duplikat (tanpa beda huruf besar)', function () {
+    $kasir = makeKasir(makeTenant());
+    $try = fn (array $groups) => fillBasics(builder($kasir)->call('create'))->set('groups', $groups)->call('save');
+    $g = fn (array $over = []) => array_replace(teaGroups()[0], $over);
+
+    $try([$g(['name' => ' '])])->assertHasErrors('groups.0.name');
+    $try([$g(['options' => []])])->assertHasErrors('groups.0.options');
+    $try([$g(['selection' => 'banyak'])])->assertHasErrors('groups.0.selection');
+    $try([$g(['name' => str_repeat('x', 41)])])->assertHasErrors('groups.0.name');
+    $try([$g(), $g(['name' => ' ukuran '])])->assertHasErrors('groups.1.name');
+
+    $opt = fn (string $n, string $d) => ['id' => null, 'k' => 'z'.$n, 'name' => $n, 'delta' => $d];
+    $try([$g(['options' => [$opt('', '0')]])])->assertHasErrors('groups.0.options.0.name');
+    $try([$g(['options' => [$opt('A', '-1')]])])->assertHasErrors('groups.0.options.0.delta');
+    $try([$g(['options' => [$opt('A', '1000001')]])])->assertHasErrors('groups.0.options.0.delta');
+    $try([$g(['options' => [$opt('A', 'abc')]])])->assertHasErrors('groups.0.options.0.delta');
+    $try([$g(['options' => [$opt('Besar', '0'), $opt('BESAR', '0')]])])->assertHasErrors('groups.0.options.1.name');
+    expect(Minuman::count())->toBe(0);
+});
+
+test('ubah menu: opsi dimuat, id dipertahankan, hapus yang dibuang', function () {
+    $tenant = makeTenant();
+    [, $tea, $o] = optionProduct($tenant);
+    $c = builder(makeKasir($tenant))->call('edit', 'minuman', $tea->id);
+
+    expect($c->get('calories'))->toBe('450')->and($c->get('groups'))->toHaveCount(2)
+        ->and($c->get('groups.0.options.1.name'))->toBe('Besar');
+
+    $c->call('removeOption', 1, 1)->set('groups.0.options.1.delta', '4000')->call('save')->assertHasNoErrors();
+
+    expect(ProductOption::find($o['besar']->id)->price_delta)->toBe(4000)       // same row updated, id kept
+        ->and(ProductOption::find($o['pudding']->id))->toBeNull()
+        ->and(ProductOption::find($o['boba']->id))->not->toBeNull();
+
+    builder(makeKasir($tenant))->call('edit', 'minuman', $tea->id)->call('removeGroup', 1)->call('save')->assertHasNoErrors();
+    expect($tea->optionGroups()->count())->toBe(1)->and(ProductOption::find($o['boba']->id))->toBeNull();
+});
+
+test('isolasi tenant: id grup/opsi dari produk lain tidak bisa disisipkan atau diubah', function () {
+    $mine = makeTenant();
+    [, , $theirs] = optionProduct(); // another tenant's product
+    $victimGroupId = $theirs['besar']->group_id;
+    $kasir = makeKasir($mine);
+
+    fillBasics(builder($kasir)->call('create'))->set('groups', [
+        ['id' => $victimGroupId, 'k' => 'x', 'name' => 'Hijack', 'selection' => 'single', 'required' => false, 'options' => [
+            ['id' => $theirs['besar']->id, 'k' => 'y', 'name' => 'Hacked', 'delta' => '0'],
+        ]],
+    ])->call('save')->assertHasNoErrors();
+
+    expect(ProductOptionGroup::find($victimGroupId)->name)->toBe('Ukuran')
+        ->and(ProductOption::find($theirs['besar']->id))->toMatchArray(['name' => 'Besar', 'price_delta' => 3000])
+        ->and(Minuman::firstWhere('tenant_id', $mine->id)->optionGroups()->pluck('name')->all())->toBe(['Hijack']);
+
+    // cannot even open another tenant's product to edit its groups
+    [, $otherTea] = optionProduct();
+    expect(fn () => builder($kasir)->call('edit', 'minuman', $otherTea->id))->toThrow(ModelNotFoundException::class);
+});
+
+test('daftar menu menampilkan chip grup opsi dan kalori', function () {
+    $tenant = makeTenant();
+    optionProduct($tenant);
+    makeMakanan($tenant, ['name' => 'Tanpa Kalori']);
+
+    builder(makeKasir($tenant))->assertSee('2 grup opsi')->assertSee('450 kkal')->assertSee('— kkal');
+});
+
+test('menu lama tanpa kalori: form kosong dan wajib diisi sebelum simpan', function () {
+    $tenant = makeTenant();
+    $legacy = makeMakanan($tenant);
+
+    $c = builder(makeKasir($tenant))->call('edit', 'makanan', $legacy->id);
+    expect($c->get('calories'))->toBe('');
+    $c->call('save')->assertHasErrors('calories');
+    $c->set('calories', '320')->call('save')->assertHasNoErrors();
+    expect($legacy->fresh()->calories)->toBe(320);
 });
