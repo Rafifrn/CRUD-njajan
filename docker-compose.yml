@@ -21,6 +21,21 @@ services:
     deploy:
       replicas: 3
 
+  # Runs Laravel's scheduler (routes/console.php: orders:complete-ready every minute) from the same image as `app`.
+  # Exactly one container: no replicas, no ports. The entrypoint only caches config/routes/views (never migrates),
+  # so it cannot race the app containers; `command` replaces php-fpm with the scheduler loop (php artisan schedule:work).
+  scheduler:
+    image: ${APP_IMAGE:-njajan-app:local}
+    command: ["php", "artisan", "schedule:work"]
+    env_file: .env
+    user: www-data
+    init: true # reaps the `schedule:run` child processes
+    mem_limit: 256m
+    depends_on:
+      mysql:
+        condition: service_healthy
+    restart: unless-stopped
+
   web:
     image: ${WEB_IMAGE:-njajan-web:local}
     build:
