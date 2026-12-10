@@ -29,7 +29,7 @@ class AdminDashboard extends Component
             'totalUser' => User::where('role', 'user')->count(),
             'totalProduk' => Makanan::count() + Minuman::count(),
             // same definition as the Omzet pages (paid, not cancelled, from NJAJAN_REVENUE_START)
-            'omzetBulanIni' => RevenueReport::summary(null, RevenueReport::currentMonth())['total'],
+            'omzetBulanIni' => RevenueReport::summaryAll(RevenueReport::currentMonth())['total'],
             'omzetHariIni' => RevenueReport::today(),
         ];
     }

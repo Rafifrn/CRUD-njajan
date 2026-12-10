@@ -51,7 +51,7 @@ test('omzet = lunas dan tidak dibatalkan, hanya tenant itu', function () {
     expect($r['total'])->toBe(30000)
         ->and($r['count'])->toBe(2)
         ->and($r['average'])->toBe(15000)
-        ->and(RevenueReport::summary(null, '2026-12')['total'])->toBe(190000);
+        ->and(RevenueReport::summaryAll('2026-12')['total'])->toBe(190000);
 });
 
 test('batas hari & bulan mengikuti WIB: 23:59:59 vs 00:00:00', function () {
