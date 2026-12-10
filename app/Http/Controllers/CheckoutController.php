@@ -6,6 +6,7 @@ use App\Models\Makanan;
 use App\Models\Minuman;
 use App\Models\Order;
 use App\Models\Payment;
+use App\Support\SafeLog;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -121,8 +122,8 @@ class CheckoutController extends Controller
             DB::commit();
         } catch (\Throwable $e) {
             DB::rollBack();
-            // OWASP: log the detail, never echo exception text to the client
-            Log::error('Checkout gagal', ['user_id' => $user->id, 'exception' => $e]);
+            // OWASP: never echo exception text to the client, and never log its message (SQL bindings = PII)
+            Log::error('Checkout gagal', SafeLog::context($e, ['user_id' => $user->id, 'payment_group' => $groupCode]));
 
             return response()->json([
                 'success' => false,

@@ -7,6 +7,7 @@ use App\Models\Makanan;
 use App\Models\Minuman;
 use App\Models\Order;
 use App\Services\WalkInOrderService;
+use App\Support\SafeLog;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
@@ -151,7 +152,7 @@ class TenantKasir extends Component
         } catch (AuthorizationException $e) {
             abort(403, $e->getMessage());
         } catch (\Throwable $e) {
-            Log::error('Kasir walk-in gagal', ['user_id' => Auth::id(), 'exception' => $e]);
+            Log::error('Kasir walk-in gagal', SafeLog::context($e, ['user_id' => Auth::id(), 'tenant_id' => $this->tenant()->id]));
             $this->addError('pay', 'Pesanan belum tersimpan. Uang jangan dikembalikan dulu — ketuk Bayar lagi.');
 
             return;
