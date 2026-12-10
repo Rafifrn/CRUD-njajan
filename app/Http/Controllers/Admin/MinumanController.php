@@ -44,7 +44,7 @@ class MinumanController extends Controller
         $slug = Str::slug($request->name); // otomatis generate slug
 
         // Cek jika slug sudah ada di database
-        $count = Minuman::where('slug', $slug)->count();
+        $count = Minuman::withTrashed()->where('slug', $slug)->count();
         if ($count > 0) {
             $slug .= '-'.($count + 1); // hindari duplikat slug
         }
