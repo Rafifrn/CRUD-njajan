@@ -143,6 +143,25 @@ return [
         'cashReceived' => 'uang diterima',
         'reason' => 'alasan',
         'bulan' => 'bulan',
+        // checkout (POST /checkout)
+        'items' => 'pesanan',
+        'items.*.qty' => 'jumlah',
+        'items.*.id' => 'menu',
+        'items.*.product_type' => 'jenis menu',
+        // kasir
+        'cart' => 'pesanan',
+        'cart.*.qty' => 'jumlah',
+        'cart.*.id' => 'menu',
+        'cart.*.type' => 'jenis menu',
+        'method' => 'metode bayar',
+        'qrisConfirmed' => 'konfirmasi QRIS',
+        // menu saya (form + quick add)
+        'qaName' => 'nama menu',
+        'qaPrice' => 'harga',
+        'qaCategory' => 'kategori',
+        'isAvailable' => 'status tersedia',
+        // admin
+        'cancelReason' => 'alasan pembatalan',
     ],
 
 ];
