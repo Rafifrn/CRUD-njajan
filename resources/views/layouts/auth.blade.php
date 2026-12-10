@@ -20,5 +20,6 @@
             @yield('content')
         </div>
     </main>
+    @if (session('toast')) @include('partials.toaster') @endif
 </body>
 </html>

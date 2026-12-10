@@ -10,6 +10,7 @@ export default defineConfig({
                 'resources/sass/app.scss',
                 'resources/js/app.js',
                 'resources/js/order-live.js',
+                'resources/js/toaster.js',
             ],
             refresh: true,
         }),

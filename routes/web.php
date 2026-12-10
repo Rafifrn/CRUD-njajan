@@ -13,6 +13,8 @@ use App\Http\Controllers\XenditWebhookController;
 use App\Models\Makanan;
 use App\Models\Minuman;
 use App\Models\Tenant;
+use App\Support\HomeTenants;
+use App\Support\MyOrders;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
@@ -44,9 +46,12 @@ Route::post('/xendit/webhook', XenditWebhookController::class)->name('xendit.web
 Route::middleware(['auth'])->group(function () {
     // HOME: daftar tenant UMKM
     Route::get('/home', function () {
-        $tenants = Tenant::where('is_active', true)->withCount(['makanans', 'minumen'])->get();
+        $tenants = HomeTenants::load();
 
-        return view('user.home', compact('tenants'));
+        $activeOrders = MyOrders::today(Auth::user())->where('status', '!=', 'dibatalkan')->values();
+        $activeOrders->take(3)->load('orderItems:id,order_id,name,qty,options'); // one query for the 3 cards shown
+
+        return view('user.home', compact('tenants', 'activeOrders'));
     })->name('home');
 
     // ORDER: etalase semua makanan & minuman + filter
@@ -61,6 +66,9 @@ Route::middleware(['auth'])->group(function () {
 
     // PESANAN: status order user yang login
     Route::get('/pesanan', [OrderController::class, 'myOrders'])->name('pesanan');
+
+    // Status ringkas pesanan hari ini (poll toaster, hanya saat ada pesanan aktif)
+    Route::get('/pesanan/status', [OrderController::class, 'status'])->middleware('throttle:60,1')->name('pesanan.status');
 
     // HISTORY: histori semua order user
     Route::get('/history', [OrderController::class, 'history'])->name('history');

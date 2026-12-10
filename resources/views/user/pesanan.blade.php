@@ -8,7 +8,7 @@
 
 <div class="space-y-5">
 @forelse ($orders as $order)
-    <article class="card order-card overflow-hidden" data-order-id="{{ $order->id }}" data-status="{{ $order->status }}" data-kode="{{ $order->kode }}">
+    <article class="card order-card overflow-hidden" data-order-id="{{ $order->id }}" data-status="{{ $order->status }}" data-kode="{{ $order->kode }}" data-queue="{{ $order->queue_number }}" data-tenant="{{ $order->tenant->name ?? 'Toko' }}">
         <header class="order-card__head px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-warm-sand/60">
             <div class="flex flex-wrap items-center gap-x-2 gap-y-2">@include('partials.queue-number', ['order' => $order, 'size' => 'lg'])<span class="font-bold text-lg">{{ $order->kode }}</span><span class="text-warm-gray">•</span><span>{{ $order->tenant->name ?? 'Tanpa tenant' }}</span></div>
             <div class="flex gap-2 flex-wrap">
