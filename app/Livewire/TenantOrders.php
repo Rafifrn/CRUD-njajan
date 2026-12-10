@@ -35,7 +35,7 @@ class TenantOrders extends Component
     #[Computed]
     public function ordersAktif()
     {
-        return Order::with(['user', 'orderItems'])
+        return Order::with(['user', 'orderItems', 'payment'])
             ->where('tenant_id', $this->tenant->id)
             ->whereDate('order_date', $this->tanggal)
             ->whereIn('status', ['pending', 'diproses'])
@@ -46,7 +46,7 @@ class TenantOrders extends Component
     #[Computed]
     public function ordersNonaktif()
     {
-        return Order::with(['user', 'orderItems'])
+        return Order::with(['user', 'orderItems', 'payment'])
             ->where('tenant_id', $this->tenant->id)
             ->whereDate('order_date', $this->tanggal)
             ->whereIn('status', ['selesai', 'dibatalkan'])
@@ -54,16 +54,21 @@ class TenantOrders extends Component
             ->get();
     }
 
+    /** Tenant transitions only move forward; cancelling is admin-only (DECISIONS #5). */
+    public const TRANSITIONS = [
+        'pending' => ['diproses', 'selesai'],
+        'diproses' => ['selesai'],
+    ];
+
     public function updateStatus(int $orderId, string $status): void
     {
         $order = Order::where('tenant_id', $this->tenant->id)->findOrFail($orderId);
 
-        $valid = ['pending', 'diproses', 'selesai', 'dibatalkan'];
-        if (! in_array($status, $valid)) {
+        if (! in_array($status, self::TRANSITIONS[$order->status] ?? [], true)) {
             return;
         }
 
-        $order->update(['status' => $status]);
+        $order->changeStatus($status, Auth::user());
     }
 
     public function render()

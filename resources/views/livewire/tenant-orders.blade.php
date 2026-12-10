@@ -21,7 +21,7 @@
 
     @if ($tab === 'aktif')
         @forelse ($ordersAktif as $order)
-            <div class="card overflow-hidden">
+            <div class="card overflow-hidden {{ $order->isWalkIn() ? 'border-l-4 border-l-mauve-bark' : '' }}">
                 <div class="px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-warm-sand/60 bg-sage-mist/60">
                     <div>
                         <span class="font-bold text-forest-shadow text-lg">{{ $order->kode }}</span>
@@ -30,9 +30,10 @@
                         <span class="text-warm-gray mx-2">•</span>
                         <span class="text-xs text-warm-gray">{{ $order->order_date->translatedFormat('H:i') }}</span>
                     </div>
-                    <div class="flex items-center gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
+                        @include('livewire.partials.walk-in-badge')
                         @if ($order->payment_status === 'paid')
-                            <span class="px-3 py-1 text-xs font-bold rounded-full bg-lime-glow text-coffee-bean">Lunas</span>
+                            <span class="px-3 py-1 text-xs font-bold rounded-full bg-lime-glow text-coffee-bean">Lunas{{ $order->isWalkIn() && $order->payment ? ' · '.$order->payment->methodLabel() : '' }}</span>
                         @else
                             <span class="px-3 py-1 text-xs font-bold rounded-full bg-amber-200 text-coffee-bean">Belum Bayar</span>
                         @endif
@@ -68,10 +69,6 @@
                                 class="px-5 py-2 rounded-full bg-lime-glow hover:bg-amber-400 text-coffee-bean font-bold transition">
                             Selesai
                         </button>
-                        <button wire:click="updateStatus({{ $order->id }}, 'dibatalkan')"
-                                class="px-5 py-2 rounded-full bg-red-600 hover:bg-red-700 text-white font-bold transition">
-                            Batalkan
-                        </button>
                     </div>
                 </div>
             </div>
@@ -92,7 +89,8 @@
                         <span class="text-warm-gray mx-2">•</span>
                         <span class="text-xs text-warm-gray">{{ $order->order_date->translatedFormat('H:i') }}</span>
                     </div>
-                    <div class="flex items-center gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
+                        @include('livewire.partials.walk-in-badge')
                         @if ($order->status === 'selesai')
                             <span class="px-3 py-1 text-xs font-bold rounded-full bg-lime-glow text-coffee-bean">Selesai</span>
                         @else

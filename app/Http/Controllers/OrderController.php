@@ -53,10 +53,12 @@ class OrderController extends Controller
     {
         $request->validate([
             'status' => 'required|in:pending,diproses,selesai,dibatalkan',
+            'reason' => 'required_if:status,dibatalkan|nullable|string|min:5|max:255',
         ]);
 
-        $order->status = $request->status;
-        $order->save();
+        if ($order->status !== 'dibatalkan' && $order->status !== $request->status) {
+            $order->changeStatus($request->status, $request->user(), $request->input('reason'));
+        }
 
         return redirect()->back()
             ->with('success', 'Status pesanan diperbarui.');
