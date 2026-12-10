@@ -17,9 +17,9 @@
             <p class="text-sm text-warm-gray mt-2">{{ $stats['orderPending'] }} pending · {{ $stats['orderDiproses'] }} diproses</p>
         </div>
         <div class="card p-6">
-            <p class="text-xs text-warm-gray font-bold uppercase tracking-wide">Keuntungan</p>
-            <p class="text-3xl font-bold text-forest-shadow mt-2">Rp{{ number_format($stats['keuntungan'], 0, ',', '.') }}</p>
-            <p class="text-sm text-warm-gray mt-2">Omzet hari ini: Rp{{ number_format($stats['omzetHariIni'], 0, ',', '.') }}</p>
+            <p class="text-xs text-warm-gray font-bold uppercase tracking-wide">Omzet bulan ini</p>
+            <p class="text-3xl font-bold text-forest-shadow mt-2 num">Rp{{ number_format($stats['omzetBulanIni'], 0, ',', '.') }}</p>
+            <p class="text-sm text-warm-gray mt-2">Hari ini: Rp{{ number_format($stats['omzetHariIni'], 0, ',', '.') }} · <a href="{{ route('admin.omzet') }}" class="font-semibold text-mauve-bark hover:underline">Lihat omzet</a></p>
         </div>
         <div class="card p-6">
             <p class="text-xs text-warm-gray font-bold uppercase tracking-wide">Tenant</p>
@@ -32,15 +32,15 @@
         <!-- Top tenant -->
         <div class="card overflow-hidden">
             <div class="px-6 py-4 bg-sage-mist/60 border-b border-warm-sand/60 font-bold text-forest-shadow">
-                <x-icon name="trophy" class="inline w-5 h-5 text-mauve-bark -mt-1" /> Tenant Teratas (omzet selesai)
+                <x-icon name="trophy" class="inline w-5 h-5 text-mauve-bark -mt-1" /> Tenant Teratas (omzet bulan ini)
             </div>
             <table class="w-full text-sm">
                 <tbody>
                     @forelse ($topTenants as $tenant)
                         <tr class="border-t border-warm-sand/40 hover:bg-sage-mist/40 transition">
-                            <td class="px-5 py-4 font-bold text-forest-shadow">{{ $tenant->name }}</td>
-                            <td class="px-5 py-4 text-right font-bold text-forest-shadow">
-                                Rp{{ number_format($tenant->orders_sum_total ?? 0, 0, ',', '.') }}
+                            <td class="px-5 py-4 font-bold text-forest-shadow">{{ $tenant['name'] }}</td>
+                            <td class="px-5 py-4 text-right font-bold text-forest-shadow num">
+                                Rp{{ number_format($tenant['total'], 0, ',', '.') }}
                             </td>
                         </tr>
                     @empty
