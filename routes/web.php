@@ -13,6 +13,7 @@ use App\Http\Controllers\XenditWebhookController;
 use App\Models\Makanan;
 use App\Models\Minuman;
 use App\Models\Tenant;
+use App\Support\HomeTenants;
 use App\Support\MyOrders;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
@@ -45,11 +46,10 @@ Route::post('/xendit/webhook', XenditWebhookController::class)->name('xendit.web
 Route::middleware(['auth'])->group(function () {
     // HOME: daftar tenant UMKM
     Route::get('/home', function () {
-        // open shops first, then A–Z (sortBy is stable)
-        $tenants = Tenant::where('is_active', true)->withCount(['makanans', 'minumen'])->orderBy('name')->get()
-            ->sortBy(fn (Tenant $t) => $t->isOpenNow() ? 0 : 1)->values();
+        $tenants = HomeTenants::load();
 
-        $activeOrders = MyOrders::today(Auth::user())->where('status', '!=', 'dibatalkan');
+        $activeOrders = MyOrders::today(Auth::user())->where('status', '!=', 'dibatalkan')->values();
+        $activeOrders->take(3)->load('orderItems:id,order_id,name,qty,options'); // one query for the 3 cards shown
 
         return view('user.home', compact('tenants', 'activeOrders'));
     })->name('home');
