@@ -57,6 +57,7 @@
     .label { @apply block text-sm font-semibold mb-2; }
     .err { @apply flex items-start gap-1.5 text-red-700 text-sm mt-1.5 font-medium; }
     .num { font-variant-numeric: tabular-nums; }
+    .skeleton { @apply animate-pulse rounded-md bg-sage-mist; }
     .no-scrollbar { scrollbar-width: none; }
     .no-scrollbar::-webkit-scrollbar { display: none; }
 }
