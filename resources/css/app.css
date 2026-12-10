@@ -22,6 +22,10 @@
     --color-cream-canvas: #faf5ee;
     --color-warm-gray: #6f5d52;
     --color-field-line: #94806f; /* input borders: 3.77:1 on white (WCAG 1.4.11) */
+
+    /* Soft, warm elevation (coffee-tinted, offset + blur: never a zero-offset halo). Airbnb-style layered card shadow. */
+    --shadow-card: 0 1px 2px rgb(40 26 21 / .06), 0 4px 12px rgb(40 26 21 / .06);
+    --shadow-lift: 0 2px 4px rgb(40 26 21 / .06), 0 14px 30px rgb(40 26 21 / .16);
 }
 
 @layer base {
@@ -61,6 +65,27 @@
     .no-scrollbar { scrollbar-width: none; }
     .no-scrollbar::-webkit-scrollbar { display: none; }
 }
+
+/* ---- /home: shadcn-style Progress, generated tenant covers, first-paint stagger (resources/views/user/home.blade.php) ---- */
+@layer components {
+    /* shadcn/ui Progress: track h-2 rounded-full bg-primary/15, indicator slides in with translateX(-(100-value)%) */
+    .progress { @apply relative h-2 w-full overflow-hidden rounded-full bg-coffee-bean/15; }
+    .progress__bar { @apply h-full w-full flex-1 bg-coffee-bean; transition: transform .6s cubic-bezier(.16, 1, .3, 1), background-color .3s; }
+    [data-status="selesai"] .progress__bar { @apply bg-emerald-700; }
+    [data-status="dibatalkan"] .progress__bar { @apply bg-warm-sand; }
+
+    /* tenant without a photo: palette mesh (3 stops from the coffee palette + two earth tones), tone picked by tenant id */
+    .cover { color: var(--ink); background: radial-gradient(120% 95% at 100% 0%, var(--c2), transparent 62%), radial-gradient(90% 90% at 0% 100%, var(--c3), transparent 58%), var(--c1); }
+    .cover-0 { --c1: #f2b33d; --c2: #ffe4a6; --c3: #d99a1d; --ink: #281a15; }
+    .cover-1 { --c1: #5e3e32; --c2: #8c6350; --c3: #3a261f; --ink: #faf5ee; }
+    .cover-2 { --c1: #e6d3b8; --c2: #f9eedc; --c3: #cfae82; --ink: #4c3228; }
+    .cover-3 { --c1: #b4532a; --c2: #dc8955; --c3: #8a3a1c; --ink: #fff3e6; }
+    .cover-4 { --c1: #66703f; --c2: #9aa362; --c3: #46502b; --ink: #f6f3e1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+    .rise { animation: rise .21s cubic-bezier(.16, 1, .3, 1) both; animation-delay: calc(min(var(--i, 0), 3) * 30ms); } /* ≤ 300 ms in total */
+}
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } }
 
 [x-cloak] { display: none !important; }
 

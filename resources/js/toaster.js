@@ -15,6 +15,7 @@ const ICONS = { // lucide paths
     neutral: '<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/>',
     close: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
 };
+const PROGRESS = { pending: [33, 'Menunggu diproses'], diproses: [66, 'Sedang diproses'], selesai: [100, 'Siap diambil'], dibatalkan: [0, 'Dibatalkan'] }; // mirrors MyOrders::PROGRESS (PHP)
 const FOR_STATUS = {
     diproses: (o) => ({ variant: 'info', title: 'Pesanan sedang diproses', description: detail(o.tenant, o) }),
     selesai: (o) => ({ variant: 'success', title: 'Pesanan siap diambil', description: `Ambil di ${detail(o.tenant, o)}`, action: { label: 'Lihat', href: '/pesanan' }, duration: 8000 }),
@@ -152,12 +153,40 @@ function toast(opts) {
 const read = () => { try { return JSON.parse(sessionStorage.getItem(STORE)) ?? {}; } catch { return {}; } };
 const write = (v) => { try { sessionStorage.setItem(STORE, JSON.stringify(v)); } catch { /* storage blocked: worst case a toast repeats */ } };
 
+// /home order cards: status colours come from data-status; the shadcn Progress slides to its new value (CSS transition,
+// instant under reduced motion) and a ready order gets one soft pulse.
+function paint(el, status) {
+    const was = el.dataset.status;
+    el.dataset.status = status;
+    const bar = el.querySelector('[role="progressbar"]');
+    const [value, text] = PROGRESS[status] ?? [0, ''];
+    if (bar) {
+        bar.setAttribute('aria-valuenow', value);
+        bar.setAttribute('aria-valuetext', text);
+        bar.firstElementChild.style.transform = `translateX(-${100 - value}%)`;
+    }
+    if (was !== status && status === 'selesai' && !reduced.matches) {
+        el.animate([{ boxShadow: '0 0 0 0 rgb(4 120 87 / .35)' }, { boxShadow: '0 0 0 14px rgb(4 120 87 / 0)' }], { duration: 700, easing: 'ease-out' });
+    }
+}
+
+function recount() {
+    const n = [...document.querySelectorAll('[data-live-order]')].filter((el) => RANK[el.dataset.status] < 2).length;
+    document.querySelectorAll('[data-active-count]').forEach((el) => { el.textContent = n; });
+    document.querySelectorAll('[data-active-chip]').forEach((el) => { el.hidden = n === 0; });
+}
+
+const ago = (iso) => {
+    const m = Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 60000));
+    return m < 1 ? 'Baru saja' : m < 60 ? `${m} mnt lalu` : m < 1440 ? `${Math.floor(m / 60)} jam lalu` : `${Math.floor(m / 1440)} hari lalu`;
+};
+
 function seen(orders) {
     const before = read();
     const after = {};
     for (const o of orders) {
         after[o.id] = o.status;
-        document.querySelectorAll(`[data-live-order="${Number(o.id)}"]`).forEach((el) => { el.dataset.status = o.status; });
+        document.querySelectorAll(`[data-live-order="${Number(o.id)}"]`).forEach((el) => paint(el, o.status));
         const prev = before[o.id];
         const make = FOR_STATUS[o.status];
         // unknown id = first sight: seed silently; only forward moves are news
@@ -168,6 +197,7 @@ function seen(orders) {
         }
     }
     write(after);
+    recount();
 }
 
 const INTERVAL_MAX = 120000;
@@ -212,6 +242,7 @@ if (root) {
     document.addEventListener('visibilitychange', sync);
     window.addEventListener('njajan:orders', (e) => seen(e.detail));
     window.njajanToast = toast;
+    setInterval(() => document.querySelectorAll('time[data-ago]').forEach((t) => { t.textContent = ago(t.dateTime); }), 30000);
 
     const boot = JSON.parse(document.getElementById('toast-boot')?.textContent ?? '{}');
     const store = read();
