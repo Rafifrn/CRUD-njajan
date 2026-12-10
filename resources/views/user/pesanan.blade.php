@@ -11,10 +11,13 @@
     <article class="card order-card overflow-hidden" data-order-id="{{ $order->id }}" data-status="{{ $order->status }}" data-kode="{{ $order->kode }}" data-queue="{{ $order->queue_number }}" data-tenant="{{ $order->tenant->name ?? 'Toko' }}">
         <header class="order-card__head px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-warm-sand/60">
             <div class="flex flex-wrap items-center gap-x-2 gap-y-2">@include('partials.queue-number', ['order' => $order, 'size' => 'lg'])<span class="font-bold text-lg">{{ $order->kode }}</span><span class="text-warm-gray">•</span><span>{{ $order->tenant->name ?? 'Tanpa tenant' }}</span></div>
-            <div class="flex gap-2 flex-wrap">
-                <span class="badge {{ $order->payment_status === 'paid' ? 'bg-lime-glow text-coffee-bean' : 'bg-amber-200 text-coffee-bean' }}">{{ $order->payment_status === 'paid' ? 'Lunas' : 'Belum bayar' }}</span>
-                @include('user.partials.status-badge', ['status' => $order->status])
-            </div>
+            {{-- status is shown once, by the stepper below; a badge only where there is no stepper (cancelled) or payment is unusual --}}
+            @if ($order->payment_status !== 'paid' || $order->status === 'dibatalkan')
+                <div class="flex gap-2 flex-wrap">
+                    @if ($order->payment_status !== 'paid')<span class="badge bg-amber-200 text-coffee-bean">Belum bayar</span>@endif
+                    @if ($order->status === 'dibatalkan')@include('user.partials.status-badge', ['status' => $order->status])@endif
+                </div>
+            @endif
         </header>
         <div class="px-6 py-5">
             @include('user.partials.order-steps', ['status' => $order->status])

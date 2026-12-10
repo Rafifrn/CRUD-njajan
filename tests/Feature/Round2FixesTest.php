@@ -237,17 +237,16 @@ test('admin order detail uses Indonesian thousands separators', function () {
         ->assertSee('2 x Rp22.500 = Rp45.000', false)->assertSee('Rp45.000')->assertDontSee('Rp22,500')->assertDontSee('Rp45,000');
 });
 
-test('/order closed card: the badge is not inside a dimmed (opacity) container', function () {
+test('/order read-only closed shop: the card is not dimmed, only the photo is greyed, the banner carries the message', function () {
     $t = makeTenant();
     $t->update(['is_temporarily_closed' => true]);
     makeMinuman($t, ['name' => 'Es Tutup', 'calories' => 1, 'image' => 'https://example.test/a.jpg']);
 
-    $html = $this->actingAs(makeUser())->get('/order')->assertOk()->assertSee('Tutup sementara')->getContent();
+    $html = $this->actingAs(makeUser())->get('/order?tenant='.$t->slug)->assertOk()->assertSee('tutup sementara')->getContent();
 
     preg_match('/<article[^>]*>/', $html, $article);
     expect($article[0])->not->toContain('opacity-')                       // the card itself is not dimmed
-        ->and($html)->toMatch('/badge bg-red-100 text-red-800[^>]*>Tutup sementara/')
-        ->and($html)->toContain('object-cover opacity-60');                // only the photo is
+        ->and($html)->toContain('object-cover opacity-60 grayscale');     // only the photo is
 });
 
 test('kasir options sheet button never evaluates opt.qty while no product is open', function () {

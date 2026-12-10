@@ -170,12 +170,6 @@ function paint(el, status) {
     }
 }
 
-function recount() {
-    const n = [...document.querySelectorAll('[data-live-order]')].filter((el) => RANK[el.dataset.status] < 2).length;
-    document.querySelectorAll('[data-active-count]').forEach((el) => { el.textContent = n; });
-    document.querySelectorAll('[data-active-chip]').forEach((el) => { el.hidden = n === 0; });
-}
-
 const ago = (iso) => {
     const m = Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 60000));
     return m < 1 ? 'Baru saja' : m < 60 ? `${m} mnt lalu` : m < 1440 ? `${Math.floor(m / 60)} jam lalu` : `${Math.floor(m / 1440)} hari lalu`;
@@ -197,7 +191,6 @@ function seen(orders) {
         }
     }
     write(after);
-    recount();
 }
 
 const INTERVAL_MAX = 120000;

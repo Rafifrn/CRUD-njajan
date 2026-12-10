@@ -251,7 +251,7 @@ test('admin: jam sama ditolak', function () {
 
 // --- badges -------------------------------------------------------------------
 
-test('/home (v2): tanpa badge Buka/Tutup, hanya jam; toko tutup tetap tampil dan terurut setelah yang buka', function () {
+test('/home: toko tutup tetap tampil, berlabel, dan terurut setelah yang buka (toko buka tanpa label)', function () {
     Carbon::setTestNow(Carbon::parse('2026-12-10 20:00', 'Asia/Jakarta'));
     $byHours = hoursTenant('08:00', '17:00');
     $byHours->update(['name' => 'Warung Jam']);
@@ -260,19 +260,22 @@ test('/home (v2): tanpa badge Buka/Tutup, hanya jam; toko tutup tetap tampil dan
     hoursTenant(null, null)->update(['name' => 'Warung Selalu']);
 
     $html = $this->actingAs(makeUser())->get('/home')->assertOk()
-        ->assertDontSee('Tutup · Buka 08:00')->assertDontSee('Tutup sementara')
+        ->assertDontSee('Tutup · Buka 08:00')->assertSee('Sudah tutup')->assertSee('Tutup sementara')
         ->assertSee('08:00 – 17:00')->assertSee('Jam belum diatur')
         ->assertSeeInOrder(['Warung Selalu', 'Warung Jam', 'Warung Libur'])->getContent();
 
-    expect(substr_count($html, 'data-tenant-closed'))->toBe(0);
+    expect(substr_count($html, 'data-closed'))->toBe(2); // Warung Jam + Warung Libur; Warung Selalu has none
 });
 
-test('/order: produk toko tutup tampil, ber-badge Tutup dan tombol tambah nonaktif', function () {
+test('/order: produk toko tutup disembunyikan di tampilan umum; ?tenant=slug menampilkannya read-only (tombol tambah nonaktif)', function () {
     Carbon::setTestNow(Carbon::parse('2026-12-10 12:00', 'Asia/Jakarta'));
-    makeMakanan(hoursTenant(null, null, true), ['name' => 'Bakso Tutup']);
+    $closed = hoursTenant(null, null, true);
+    makeMakanan($closed, ['name' => 'Bakso Tutup']);
     makeMakanan(hoursTenant(null, null), ['name' => 'Bakso Buka']);
 
-    $html = $this->actingAs(makeUser())->get('/order')->assertOk()->assertSee('Bakso Tutup')->assertSee('Bakso Buka')->getContent();
+    $this->actingAs(makeUser())->get('/order')->assertOk()->assertSee('Bakso Buka')->assertDontSee('Bakso Tutup');
+
+    $html = $this->actingAs(makeUser())->get('/order?tenant='.$closed->slug)->assertOk()->assertSee('Bakso Tutup')->assertDontSee('Bakso Buka')->getContent();
 
     expect(substr_count($html, 'data-closed="1"'))->toBe(2) // article + add button
         ->and($html)->toMatch('/<button[^>]*add-btn[^>]*data-closed="1"[^>]*disabled|<button[^>]*add-btn[^>]*disabled[^>]*data-closed="1"/s')

@@ -7,6 +7,7 @@
         ->concat(collect($minumans)->map(fn ($m) => ['type' => 'minuman', 'cat' => 'minuman', 'm' => $m]));
     // options are loaded per product on tap (GET /item/{type}/{id}/options); here only the has_options flag
     $hasOpts = fn ($p) => (bool) $p->has_options;
+    $allClosed = $open->isEmpty() && $closed->isNotEmpty() && ! $readOnly;
     $kcal = fn ($p) => $p->calories === null ? '— kkal' : number_format($p->calories, 0, ',', '.').' kkal';
 @endphp
 
@@ -22,25 +23,38 @@
         <label for="filter-tenant" class="sr-only">Tenant</label>
         <select id="filter-tenant" class="field w-full md:w-auto md:min-w-48 rounded-full py-2 pl-4 text-sm font-semibold">
             <option value="semua">Semua tenant</option>
-            @foreach ($tenants as $tenant)
-                <option value="{{ $tenant->slug }}" @selected(request('tenant') === $tenant->slug)>{{ $tenant->name }}</option>
+            @foreach ($open as $tenant)
+                <option value="{{ $tenant->slug }}" @selected($selected?->is($tenant))>{{ $tenant->name }}</option>
             @endforeach
+            @if ($closed->isNotEmpty())
+                <optgroup label="Sedang tutup">
+                    @foreach ($closed as $tenant)
+                        <option value="{{ $tenant->slug }}" data-closed @selected($selected?->is($tenant))>{{ $tenant->name }} — tutup</option>
+                    @endforeach
+                </optgroup>
+            @endif
         </select>
     </div>
 </div>
 
+@if ($readOnly)
+    <p role="status" class="mb-6 flex items-start gap-2.5 rounded-2xl bg-white px-4 py-3 text-sm font-semibold text-coffee-bean shadow-card ring-1 ring-warm-sand/70">
+        <x-icon name="clock" class="mt-0.5 size-4 shrink-0" />
+        <span>Toko {{ $selected->name }} {{ $selected->is_temporarily_closed ? 'tutup sementara' : 'sudah tutup · Buka lagi '.$selected->hhmm($selected->opens_at) }}. Menu hanya bisa dilihat.</span>
+    </p>
+@endif
+
 <div class="grid lg:grid-cols-[1fr_22rem] gap-6 items-start pb-24 lg:pb-0">
     <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5" id="items">
         @foreach ($items as $row)
-            @php $p = $row['m']; $closed = ! ($p->tenant?->isOpenNow() ?? true); $img = $p->image ? (str_starts_with($p->image, 'http') ? $p->image : asset('storage/'.$p->image)) : null; @endphp
+            @php $p = $row['m'];  $img = $p->image ? (str_starts_with($p->image, 'http') ? $p->image : asset('storage/'.$p->image)) : null; @endphp
             <article class="item-card card overflow-hidden flex flex-col cursor-pointer hover:shadow-lg transition-shadow duration-200"
                      data-category="{{ $row['cat'] }}" data-tenant="{{ $p->tenant->slug ?? '' }}"
-                     data-name="{{ $p->name }}" data-desc="{{ $p->description }}" data-tenant-name="{{ $p->tenant->name ?? 'Tenant' }}" data-price="{{ (int) $p->price }}" data-img="{{ $img }}" data-kcal="{{ $kcal($p) }}" data-type="{{ $row['type'] }}" data-id="{{ $p->id }}" @if ($closed) data-closed="1" @endif>
+                     data-name="{{ $p->name }}" data-desc="{{ $p->description }}" data-tenant-name="{{ $p->tenant->name ?? 'Tenant' }}" data-price="{{ (int) $p->price }}" data-img="{{ $img }}" data-kcal="{{ $kcal($p) }}" data-type="{{ $row['type'] }}" data-id="{{ $p->id }}" @if ($readOnly) data-closed="1" @endif>
                 <div class="h-44 bg-sage-mist overflow-hidden relative">
-                    @if ($closed)<span class="absolute top-2 left-2 badge bg-red-100 text-red-800 shadow">{{ ($p->tenant->is_temporarily_closed) ? 'Tutup sementara' : 'Tutup · '.$p->tenant->nextOpeningLabel() }}</span>@endif
-                    {{-- closed shop: dim only the photo; the "Tutup" badge keeps full contrast (WCAG 1.4.3) --}}
+                    {{-- closed shop (read-only view): only the photo is greyed; the banner above carries the message at full contrast (WCAG 1.4.3) --}}
                     @if ($img)
-                        <img src="{{ $img }}" alt="{{ $p->name }}" loading="lazy" class="w-full h-full object-cover {{ $closed ? 'opacity-60' : '' }}">
+                        <img src="{{ $img }}" alt="{{ $p->name }}" loading="lazy" class="w-full h-full object-cover {{ $readOnly ? 'opacity-60 grayscale' : '' }}">
                     @else
                         <div class="w-full h-full flex items-center justify-center text-warm-gray"><x-icon name="image" class="w-10 h-10" /></div>
                     @endif
@@ -52,10 +66,10 @@
                     <p class="text-xs font-semibold text-mauve-bark mb-3 num">{{ $kcal($p) }}@if ($hasOpts($p)) · <span class="font-normal">Ada pilihan opsi</span>@endif</p>
                     <div class="mt-auto flex items-center justify-between gap-2">
                         <span class="font-bold text-lg">Rp{{ number_format($p->price, 0, ',', '.') }}</span>
-                        <button type="button" class="add-btn btn btn-dark btn-sm disabled:opacity-50 disabled:cursor-not-allowed" @disabled($closed) @if ($closed) data-closed="1" @endif
+                        <button type="button" class="add-btn btn btn-dark btn-sm disabled:opacity-50 disabled:cursor-not-allowed" @disabled($readOnly) @if ($readOnly) data-closed="1" @endif
                                 data-type="{{ $row['type'] }}" data-id="{{ $p->id }}" data-name="{{ $p->name }}"
                                 data-price="{{ (int) $p->price }}" data-tenant="{{ $p->tenant->name ?? '' }}" @if ($hasOpts($p)) data-options="1" @endif
-                                aria-label="{{ $closed ? $p->name.' — toko tutup, tidak bisa dipesan' : ($hasOpts($p) ? 'Pilih opsi '.$p->name : 'Tambah '.$p->name.' ke keranjang') }}">{{ $closed ? 'Tutup' : ($hasOpts($p) ? 'Pilih' : 'Tambah') }}</button>
+                                aria-label="{{ $readOnly ? $p->name.' — toko tutup, tidak bisa dipesan' : ($hasOpts($p) ? 'Pilih opsi '.$p->name : 'Tambah '.$p->name.' ke keranjang') }}">{{ $readOnly ? 'Tutup' : ($hasOpts($p) ? 'Pilih' : 'Tambah') }}</button>
                         <span class="opt-count hidden text-sm font-bold" data-oc="{{ $row['type'] }}-{{ $p->id }}" aria-live="polite"></span>
                         <div class="qty hidden items-center gap-2" data-key="{{ $row['type'] }}-{{ $p->id }}">
                             <button type="button" class="dec w-9 h-9 rounded-full bg-sage-mist font-bold" aria-label="Kurangi">−</button>
@@ -66,6 +80,16 @@
                 </div>
             </article>
         @endforeach
+        @if ($allClosed)
+            <div class="col-span-full rounded-2xl bg-white p-6 shadow-card ring-1 ring-warm-sand/70">
+                <h2 class="text-lg font-bold">Semua toko sedang tutup</h2>
+                <ul class="mt-3 divide-y divide-warm-sand/60">
+                    @foreach ($closed as $t)
+                        <li><a href="{{ route('order') }}?tenant={{ $t->slug }}" class="flex min-h-11 items-center justify-between gap-3 py-2 font-semibold hover:underline"><span>{{ $t->name }}</span><span class="text-sm font-normal text-warm-gray num">{{ $t->nextOpeningLabel() }}</span></a></li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
         <p id="empty" class="hidden col-span-full text-center py-16 text-warm-gray">Tidak ada menu untuk filter ini.</p>
     </div>
 
@@ -156,7 +180,9 @@ function loadGroups(type, id) {
         .then((g) => (optionData[k] = g), (e) => { delete optionReq[k]; throw e; });
 }
 const lineKey = (type, id, ids) => `${type}-${id}` + (ids && ids.length ? '-' + ids.join('.') : '');
-let activeCat = 'semua', activeTenant = @json(request('tenant') ?? 'semua');
+let activeCat = 'semua', activeTenant = {{ \Illuminate\Support\Js::from($selected?->slug ?? 'semua') }};
+const readOnly = {{ \Illuminate\Support\Js::from($readOnly) }}, allClosed = {{ \Illuminate\Support\Js::from($allClosed) }};
+const closedNames = {{ \Illuminate\Support\Js::from($closed->pluck('name')) }}; // cart lines of these shops stay (blocked) instead of being dropped
 const rp = (n) => 'Rp' + n.toLocaleString('id-ID');
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -241,14 +267,23 @@ function applyFilters() {
         const ok = (activeCat === 'semua' || c.dataset.category === activeCat) && (activeTenant === 'semua' || c.dataset.tenant === activeTenant);
         c.classList.toggle('hidden', !ok); shown += ok;
     });
-    $('#empty').classList.toggle('hidden', shown > 0);
+    $('#empty').classList.toggle('hidden', shown > 0 || allClosed);
     $$('.cat-btn').forEach((b) => {
         const on = b.dataset.cat === activeCat;
         b.setAttribute('aria-pressed', on);
     });
 }
 $$('.cat-btn').forEach((b) => b.addEventListener('click', () => { activeCat = b.dataset.cat; applyFilters(); }));
-$('#filter-tenant').addEventListener('change', (e) => { activeTenant = e.target.value; applyFilters(); });
+// closed shops' products are only rendered on request: going to/from them is a page load, other filters stay client-side
+$('#filter-tenant').addEventListener('change', (e) => {
+    const opt = e.target.selectedOptions[0];
+    if (readOnly || opt.hasAttribute('data-closed')) {
+        const to = new URL(location.href);
+        if (e.target.value === 'semua') to.searchParams.delete('tenant'); else to.searchParams.set('tenant', e.target.value);
+        return void (location.href = to);
+    }
+    activeTenant = e.target.value; applyFilters();
+});
 
 const modal = $('#menu-modal');
 let modalCard = null;
@@ -367,7 +402,12 @@ $('#checkout-btn').addEventListener('click', async () => {
 // drop saved items that are no longer on sale, refresh name/price from the live menu
 Object.keys(cart).forEach((key) => {
     const it = cart[key], b = $(`.add-btn[data-type="${it.type}"][data-id="${it.id}"]`);
-    if (!b) return void delete cart[key];
+    if (!b) {
+        // not rendered: either gone, or its shop is closed (kept, checkout blocked), or we are on a closed shop's read-only page (keep everything)
+        it.closed = closedNames.includes(it.tenant);
+        if (!it.closed && !readOnly) delete cart[key];
+        return;
+    }
     Object.assign(it, { name: b.dataset.name, price: +b.dataset.price, tenant: b.dataset.tenant, closed: b.dataset.closed === '1' });
     if (it.ids) it.pending = true; // re-validated against the live options below; checkout stays disabled until then
 });

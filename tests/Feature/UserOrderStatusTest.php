@@ -34,7 +34,8 @@ test('pesanan: status selesai tampil "Siap diambil" untuk user, tenant/admin tet
     $this->actingAs($user)->get('/pesanan')->assertOk()
         ->assertSee('data-status="selesai"', false)
         ->assertSee('data-check', false)
-        ->assertSeeInOrder(['data-status-badge', 'Siap diambil']);
+        ->assertSeeInOrder(['data-steps', 'Siap diambil'])
+        ->assertDontSee('data-status-badge', false);
     // shared partial (tenant/admin) is unchanged
     expect(view('partials.order-status', ['status' => 'selesai'])->render())->toContain('Selesai')->not->toContain('Siap diambil');
 });

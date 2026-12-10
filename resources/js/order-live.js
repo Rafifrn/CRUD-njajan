@@ -21,14 +21,14 @@ function emit() {
 }
 
 function play(card, from, to) {
-    const badge = card.querySelector('[data-status-badge]');
+    const label = card.querySelector('.order-step[data-state="current"] .order-step__label'); // the stepper is the one status indicator
     const head = card.querySelector('.order-card__head') ?? card;
     if (reduced.matches) {
         // no movement or scale: state is already swapped, only the colour eases in
         animate(head, { backgroundColor: [to === 'selesai' ? '#a7f3d0' : '#fde68a', getComputedStyle(head).backgroundColor] }, { duration: 0.4 });
         return;
     }
-    if (badge) animate(badge, { opacity: [0, 1], transform: ['translateY(6px)', 'none'] }, { duration: 0.28, ease: EASE });
+    if (label) animate(label, { opacity: [0, 1], transform: ['translateY(6px)', 'none'] }, { duration: 0.28, ease: EASE });
 
     const fill = card.querySelector('[data-steps-fill]');
     if (fill) animate(fill, { transform: [`scaleX(${(STEP[from] ?? 0) / 2})`, `scaleX(${STEP[to] / 2})`] }, { duration: 0.45, ease: EASE });
