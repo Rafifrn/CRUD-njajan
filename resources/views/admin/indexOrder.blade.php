@@ -36,7 +36,7 @@
                         @forelse($orders as $order)
                             <tr class="border-b hover:bg-gray-50">
                                 <td class="px-4 py-2">#{{ $order->id }}</td>
-                                <td class="px-4 py-2">{{ $order->user->name }}</td>
+                                <td class="px-4 py-2">{{ $order->customer_label }}</td>
                                 <td class="px-4 py-2">Rp{{ number_format($order->total, 0, ',', '.') }}</td>
                                 <td class="px-4 py-2">
                                     <span class="px-2 py-1 rounded-full text-xs

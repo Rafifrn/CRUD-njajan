@@ -20,7 +20,7 @@
             @foreach ([
                 'No. Struk' => $payment->group_code,
                 'Tanggal' => optional($payment->paid_at ?? $payment->created_at)->translatedFormat('d/m/Y H:i'),
-                'Pelanggan' => optional($payment->orders->first()->user)->name ?? '-',
+                'Pelanggan' => $payment->orders->first()?->customer_label ?? '-',
                 'Metode' => strtoupper($payment->method ?? 'Xendit'),
             ] as $k => $v)
                 <div class="flex justify-between"><dt class="text-warm-gray">{{ $k }}</dt><dd class="font-semibold">{{ $v }}</dd></div>

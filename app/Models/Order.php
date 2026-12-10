@@ -47,6 +47,12 @@ class Order extends Model
         return $this->belongsTo(Payment::class, 'payment_group', 'group_code');
     }
 
+    /** Name to call the customer by: walk-in name, else the account name (user may be deleted). */
+    public function getCustomerLabelAttribute(): string
+    {
+        return $this->customer_name ?? $this->user?->name ?? 'Pelanggan';
+    }
+
     public function getIsAktifAttribute(): bool
     {
         return in_array($this->status, ['pending', 'diproses']);

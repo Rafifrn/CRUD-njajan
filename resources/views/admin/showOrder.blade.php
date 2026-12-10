@@ -10,7 +10,7 @@
     <div class="container">
     <h2>Detail Pesanan #{{ $order->id }}</h2>
 
-    <p><strong>Nama Pemesan:</strong> {{ $order->user->name }}</p>
+    <p><strong>Nama Pemesan:</strong> {{ $order->customer_label }}</p>
     <p><strong>Status:</strong> {{ ucfirst($order->status) }}</p>
     <p><strong>Tanggal Pemesanan:</strong> {{ $order->order_date->format('d M Y H:i') }}</p>
 

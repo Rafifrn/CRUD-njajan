@@ -61,7 +61,7 @@
                         <tr class="border-t border-warm-sand/40 hover:bg-sage-mist/40 transition">
                             <td class="px-5 py-4">
                                 <p class="font-bold text-forest-shadow">{{ $order->kode }}</p>
-                                <p class="text-xs text-warm-gray">{{ $order->user->name }} · {{ $order->tenant->name ?? '-' }}</p>
+                                <p class="text-xs text-warm-gray">{{ $order->customer_label }} · {{ $order->tenant->name ?? '-' }}</p>
                             </td>
                             <td class="px-5 py-4 text-right">
                                 <p class="font-bold text-forest-shadow">Rp{{ number_format($order->total, 0, ',', '.') }}</p>

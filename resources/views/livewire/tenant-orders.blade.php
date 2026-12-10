@@ -26,7 +26,7 @@
                     <div>
                         <span class="font-bold text-forest-shadow text-lg">{{ $order->kode }}</span>
                         <span class="text-warm-gray mx-2">•</span>
-                        <span class="text-forest-shadow">{{ $order->user->name }}</span>
+                        <span class="text-forest-shadow">{{ $order->customer_label }}</span>
                         <span class="text-warm-gray mx-2">•</span>
                         <span class="text-xs text-warm-gray">{{ $order->order_date->translatedFormat('H:i') }}</span>
                     </div>
@@ -88,7 +88,7 @@
                     <div>
                         <span class="font-bold text-forest-shadow">{{ $order->kode }}</span>
                         <span class="text-warm-gray mx-2">•</span>
-                        <span class="text-forest-shadow">{{ $order->user->name }}</span>
+                        <span class="text-forest-shadow">{{ $order->customer_label }}</span>
                         <span class="text-warm-gray mx-2">•</span>
                         <span class="text-xs text-warm-gray">{{ $order->order_date->translatedFormat('H:i') }}</span>
                     </div>

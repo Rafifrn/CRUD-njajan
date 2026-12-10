@@ -44,7 +44,7 @@
                             <p class="font-bold text-forest-shadow">{{ $order->kode }}</p>
                             <p class="text-xs text-warm-gray">{{ $order->order_date->translatedFormat('d M H:i') }}</p>
                         </td>
-                        <td class="px-5 py-4 text-forest-shadow">{{ $order->user->name }}</td>
+                        <td class="px-5 py-4 text-forest-shadow">{{ $order->customer_label }}</td>
                         <td class="px-5 py-4 text-forest-shadow">{{ $order->tenant->name ?? '-' }}</td>
                         <td class="px-5 py-4 font-bold text-forest-shadow">Rp{{ number_format($order->total, 0, ',', '.') }}</td>
                         <td class="px-5 py-4">
