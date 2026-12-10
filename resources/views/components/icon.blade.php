@@ -18,6 +18,11 @@ $paths = [
  'arrow' => 'M5 12h14M13 6l6 6-6 6',
  'edit' => 'M12 20h9M16.5 3.5a2.12 2.12 0 013 3L7 19l-4 1 1-4z',
  'image' => 'M21 15l-5-5L5 21M3 5a2 2 0 012-2h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2zM9 9a1 1 0 11-2 0 1 1 0 012 0z',
+ 'search' => 'M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-3.5-3.5',
+ 'trash' => 'M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14',
+ 'download' => 'M12 3v12m0 0l4-4m-4 4l-4-4M4 21h16',
+ 'chart' => 'M4 20V10M10 20V4M16 20v-7M22 20H2',
+ 'alert' => 'M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z',
 ];
 @endphp
 <svg {{ $attributes->merge(['class' => $class]) }} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ $paths[$name] ?? '' }}"/></svg>

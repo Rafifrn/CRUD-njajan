@@ -21,6 +21,7 @@
     --color-warm-sand: #e6d3b8;
     --color-cream-canvas: #faf5ee;
     --color-warm-gray: #6f5d52;
+    --color-field-line: #94806f; /* input borders: 3.77:1 on white (WCAG 1.4.11) */
 }
 
 @layer base {
@@ -48,6 +49,27 @@
     .table-head { @apply bg-coffee-bean text-amber-50; }
     .page-title { @apply text-2xl md:text-[28px] text-forest-shadow; }
     .page-sub { @apply text-warm-gray mt-1; }
+    .btn-outline { @apply bg-white border border-field-line text-forest-shadow hover:bg-sage-mist; }
+    .field-error { @apply border-red-700 ring-2 ring-red-700/20; }
+    .chip { @apply inline-flex items-center gap-1.5 min-h-11 px-4 rounded-full text-sm font-bold border transition whitespace-nowrap; }
+    .chip-on { @apply bg-coffee-bean text-amber-50 border-coffee-bean; }
+    .chip-off { @apply bg-white text-forest-shadow border-warm-sand hover:border-mauve-bark; }
+    .label { @apply block text-sm font-semibold mb-2; }
+    .err { @apply flex items-start gap-1.5 text-red-700 text-sm mt-1.5 font-medium; }
+    .num { font-variant-numeric: tabular-nums; }
+    .skeleton { @apply animate-pulse rounded-md bg-sage-mist; }
+    .no-scrollbar { scrollbar-width: none; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+}
+
+[x-cloak] { display: none !important; }
+
+/* ---- Kasir micro-interactions (neutralised by the prefers-reduced-motion reset above) ---- */
+@keyframes kasir-pop { 0% { transform: scale(.6); } 60% { transform: scale(1.15); } 100% { transform: scale(1); } }
+@keyframes kasir-shake { 0%, 100% { transform: none; } 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+@layer components {
+    .kasir-pop { animation: kasir-pop .35s cubic-bezier(.22, 1, .36, 1); }
+    .kasir-shake { animation: kasir-shake .4s ease-in-out; }
 }
 
 /* ---- Auth pages ---- */

@@ -2,11 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Orderable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Makanan extends Model
 {
+    use Orderable, SoftDeletes;
+
     protected $table = 'makanans';
 
     protected $fillable = ['name', 'slug', 'description', 'image', 'category', 'price', 'region', 'tenant_id', 'is_available'];

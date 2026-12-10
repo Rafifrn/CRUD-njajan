@@ -13,7 +13,7 @@
     @foreach ($orders as $order)
         <div class="card mb-3">
             <div class="card-header">
-                <strong>Pesanan #{{ $order->id }}</strong> oleh {{ $order->user->name ?? 'User Tidak Dikenal' }} <br>
+                <strong>Pesanan #{{ $order->id }}</strong> oleh {{ $order->customer_label }} <br>
                 <small>Dipesan pada: {{ $order->order_date->format('d M Y H:i') }}</small>
             </div>
             <div class="card-body">

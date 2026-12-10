@@ -4,9 +4,11 @@ use App\Http\Controllers\Admin\MakananController;
 use App\Http\Controllers\Admin\MinumanController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\CheckoutController;
+use App\Http\Controllers\KasirReceiptController;
 use App\Http\Controllers\MenuController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PaymentController;
+use App\Http\Controllers\RevenueExportController;
 use App\Http\Controllers\XenditWebhookController;
 use App\Models\Makanan;
 use App\Models\Minuman;
@@ -49,8 +51,8 @@ Route::middleware(['auth'])->group(function () {
 
     // ORDER: etalase semua makanan & minuman + filter
     Route::get('/order', function () {
-        $makanans = Makanan::with('tenant')->where('is_available', true)->get();
-        $minumans = Minuman::with('tenant')->where('is_available', true)->get();
+        $makanans = Makanan::with('tenant')->orderable()->get();
+        $minumans = Minuman::with('tenant')->orderable()->get();
         $tenants = Tenant::where('is_active', true)->get();
 
         return view('user.order', compact('makanans', 'minumans', 'tenants'));
@@ -104,6 +106,10 @@ Route::middleware(['auth', 'tenant'])->prefix('tenant')->group(function () {
     Route::view('/', 'tenant.orders')->name('tenant.orders');
     Route::view('/orders', 'tenant.orders')->name('tenant.orders.page');
     Route::view('/products', 'tenant.products')->name('tenant.products');
+    Route::view('/kasir', 'tenant.kasir')->name('tenant.kasir');
+    Route::get('/kasir/struk/{order:kode}', KasirReceiptController::class)->name('tenant.kasir.struk');
+    Route::view('/omzet', 'tenant.omzet')->name('tenant.omzet');
+    Route::get('/omzet/export', [RevenueExportController::class, 'tenant'])->middleware('throttle:10,1')->name('tenant.omzet.export');
 });
 
 /*
@@ -117,6 +123,8 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->group(function () {
     Route::view('/tenants', 'admin.tenants')->name('admin.tenants');
     Route::view('/orders', 'admin.orders')->name('admin.orders');
     Route::view('/users', 'admin.users')->name('admin.users');
+    Route::view('/omzet', 'admin.omzet')->name('admin.omzet');
+    Route::get('/omzet/export', [RevenueExportController::class, 'admin'])->middleware('throttle:10,1')->name('admin.omzet.export');
 
     // CRUD makanan & minuman (legacy blade, tetap berfungsi)
     Route::get('/makanan', [MakananController::class, 'index'])->name('admin.makanan.index');

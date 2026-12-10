@@ -12,7 +12,7 @@ class PaymentController extends Controller
     public function struk(string $groupCode)
     {
         $payment = Payment::where('group_code', $groupCode)
-            ->with(['orders.orderItems', 'orders.tenant', 'orders.user'])
+            ->with(['orders.orderItems', 'orders.tenant', 'orders.user', 'orders.statusLogs.byUser', 'receiver'])
             ->firstOrFail();
 
         // Hanya pemilik order atau admin yang boleh lihat struk

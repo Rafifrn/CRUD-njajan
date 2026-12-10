@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Livewire\Concerns\AuthorizesAdmin;
 use App\Models\Order;
 use App\Models\Tenant;
 use Livewire\Attributes\Computed;
@@ -10,13 +11,37 @@ use Livewire\WithPagination;
 
 class AdminOrders extends Component
 {
-    use WithPagination;
+    use AuthorizesAdmin, WithPagination;
 
     public string $search = '';
 
     public string $filterStatus = 'semua';
 
     public string $filterTenant = 'semua';
+
+    public string $cancelReason = '';
+
+    /** Order shown in the detail dialog (admin may view any order; the boot trait guards every request). */
+    public ?int $detailId = null;
+
+    public function showDetail(int $orderId): void
+    {
+        $this->detailId = Order::findOrFail($orderId)->id;
+    }
+
+    public function closeDetail(): void
+    {
+        $this->detailId = null;
+    }
+
+    #[Computed]
+    public function detail(): ?Order
+    {
+        return $this->detailId
+            ? Order::with(['tenant', 'user', 'creator', 'orderItems', 'payment.receiver', 'statusLogs' => fn ($q) => $q->with('byUser')->orderBy('id')])
+                ->find($this->detailId)
+            : null;
+    }
 
     public function updatingSearch(): void
     {
@@ -35,10 +60,33 @@ class AdminOrders extends Component
 
     public function updateStatus(int $orderId, string $status): void
     {
-        if (! in_array($status, ['pending', 'diproses', 'selesai', 'dibatalkan'])) {
+        // cancelling needs a reason -> cancel(); a cancelled order is final
+        if (! in_array($status, ['pending', 'diproses', 'selesai'], true)) {
             return;
         }
-        Order::findOrFail($orderId)->update(['status' => $status]);
+        $order = Order::findOrFail($orderId);
+        if ($order->status === 'dibatalkan' || $order->status === $status) {
+            return;
+        }
+        $order->changeStatus($status, auth()->user());
+    }
+
+    /** Admin-only cancel of any order (online or walk-in), reason required and logged (DECISIONS #5). */
+    public function cancel(int $orderId, string $reason): void
+    {
+        $this->cancelReason = trim($reason);
+        $this->validate(
+            ['cancelReason' => 'required|string|min:5|max:255'],
+            ['cancelReason.*' => 'Alasan pembatalan wajib diisi (5–255 karakter).'],
+        );
+
+        $order = Order::findOrFail($orderId);
+        if ($order->status !== 'dibatalkan') {
+            $order->changeStatus('dibatalkan', auth()->user(), $this->cancelReason);
+        }
+
+        $this->reset('cancelReason');
+        $this->dispatch('order-cancelled');
     }
 
     #[Computed]
@@ -49,11 +97,12 @@ class AdminOrders extends Component
 
     public function render()
     {
-        $orders = Order::with(['user', 'tenant', 'orderItems'])
-            ->when($this->search, function ($q) {
-                $q->where('kode', 'like', "%{$this->search}%")
-                    ->orWhereHas('user', fn ($u) => $u->where('name', 'like', "%{$this->search}%"));
-            })
+        $orders = Order::with(['user', 'tenant', 'orderItems', 'payment'])
+            // grouped so the OR cannot escape the status/tenant filters below
+            ->when($this->search, fn ($q) => $q->where(fn ($q) => $q
+                ->where('kode', 'like', "%{$this->search}%")
+                ->orWhere('customer_name', 'like', "%{$this->search}%")
+                ->orWhereHas('user', fn ($u) => $u->where('name', 'like', "%{$this->search}%"))))
             ->when($this->filterStatus !== 'semua', fn ($q) => $q->where('status', $this->filterStatus))
             ->when($this->filterTenant !== 'semua', fn ($q) => $q->whereHas('tenant', fn ($t) => $t->where('slug', $this->filterTenant)))
             ->orderByDesc('order_date')
@@ -62,6 +111,7 @@ class AdminOrders extends Component
         return view('livewire.admin-orders', [
             'orders' => $orders,
             'tenants' => $this->tenants(),
+            'detail' => $this->detail(),
         ]);
     }
 }

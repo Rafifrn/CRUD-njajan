@@ -2,40 +2,43 @@
 
 namespace App\Livewire;
 
+use App\Livewire\Concerns\AuthorizesAdmin;
 use App\Models\Makanan;
 use App\Models\Minuman;
 use App\Models\Order;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\RevenueReport;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
 
 class AdminDashboard extends Component
 {
+    use AuthorizesAdmin;
+
     #[Computed]
     public function stats(): array
     {
         return [
             'totalOrder' => Order::count(),
-            'orderHariIni' => Order::whereDate('order_date', today())->count(),
+            'orderHariIni' => Order::whereBetween('order_date', [today(), today()->endOfDay()])->count(),
             'orderPending' => Order::where('status', 'pending')->count(),
             'orderDiproses' => Order::where('status', 'diproses')->count(),
             'orderSelesai' => Order::where('status', 'selesai')->count(),
             'totalTenant' => Tenant::count(),
             'totalUser' => User::where('role', 'user')->count(),
             'totalProduk' => Makanan::count() + Minuman::count(),
-            'keuntungan' => (float) Order::where('status', 'selesai')->sum('total'),
-            'omzetHariIni' => (float) Order::whereDate('order_date', today())->where('payment_status', 'paid')->sum('total'),
+            // same definition as the Omzet pages (paid, not cancelled, from NJAJAN_REVENUE_START)
+            'omzetBulanIni' => RevenueReport::summaryAll(RevenueReport::currentMonth())['total'],
+            'omzetHariIni' => RevenueReport::today(),
         ];
     }
 
     #[Computed]
-    public function topTenants()
+    public function topTenants(): array
     {
-        return Tenant::withSum(['orders' => fn ($q) => $q->where('status', 'selesai')], 'total')
-            ->orderByDesc('orders_sum_total')
-            ->take(5)
-            ->get();
+        return collect(RevenueReport::perTenant(RevenueReport::currentMonth())['rows'])
+            ->where('total', '>', 0)->take(5)->values()->all();
     }
 
     #[Computed]

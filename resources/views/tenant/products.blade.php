@@ -1,5 +1,5 @@
 @extends('tenant.layouts.nav')
 
 @section('content')
-    @livewire('tenant-products')
+    <livewire:tenant-products lazy />
 @endsection

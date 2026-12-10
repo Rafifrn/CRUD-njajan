@@ -44,7 +44,7 @@ class MakananController extends Controller
         $slug = Str::slug($request->name); // otomatis generate slug
 
         // Cek jika slug sudah ada di database
-        $count = Makanan::where('slug', $slug)->count();
+        $count = Makanan::withTrashed()->where('slug', $slug)->count();
         if ($count > 0) {
             $slug .= '-'.($count + 1); // hindari duplikat slug
         }

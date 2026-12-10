@@ -38,6 +38,15 @@ return [
             'report' => false,
         ],
 
+        // Livewire temporary uploads. Point LIVEWIRE_TEMPORARY_FILE_UPLOAD_DISK=livewire_tmp and mount
+        // storage/app/livewire-tmp as a volume shared by every app replica (see PR notes).
+        'livewire_tmp' => [
+            'driver' => 'local',
+            'root' => storage_path('app/livewire-tmp'),
+            'throw' => false,
+            'report' => false,
+        ],
+
         'public' => [
             'driver' => 'local',
             'root' => public_path('storage'),
