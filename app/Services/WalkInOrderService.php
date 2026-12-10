@@ -65,6 +65,7 @@ class WalkInOrderService
                     throw ValidationException::withMessages(['cashReceived' => 'Uang diterima tidak wajar.']);
                 }
 
+                $queue = QueueNumber::next($tenant->id);
                 $now = now();
                 $name = trim((string) $customerName);
                 if ($name === '') {
@@ -111,6 +112,8 @@ class WalkInOrderService
                     'status' => 'pending',
                     'payment_status' => 'paid',
                     'order_date' => $now,
+                    'queue_date' => $queue['date'],
+                    'queue_number' => $queue['number'],
                 ]);
 
                 foreach ($lines as $l) {

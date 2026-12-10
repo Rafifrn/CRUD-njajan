@@ -24,6 +24,8 @@ class Order extends Model
         'customer_name',
         'customer_phone',
         'created_by',
+        'queue_date',
+        'queue_number',
     ];
 
     public const SOURCE_ONLINE = 'online';
@@ -46,6 +48,7 @@ class Order extends Model
     protected $casts = [
         'items' => 'array',
         'order_date' => 'datetime',
+        'queue_date' => 'date:Y-m-d',
         'total' => 'decimal:2',
     ];
 
@@ -77,6 +80,12 @@ class Order extends Model
     public function payment()
     {
         return $this->belongsTo(Payment::class, 'payment_group', 'group_code');
+    }
+
+    /** "No. 7" or null for legacy orders. */
+    public function getQueueLabelAttribute(): ?string
+    {
+        return $this->queue_number ? 'No. '.$this->queue_number : null;
     }
 
     public function isWalkIn(): bool

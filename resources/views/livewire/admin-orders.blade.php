@@ -41,7 +41,7 @@
                 @forelse ($orders as $order)
                     <tr class="border-t border-warm-sand/60 hover:bg-sage-mist/40 transition">
                         <td class="px-5 py-4">
-                            <p class="font-bold text-forest-shadow">{{ $order->kode }}</p>
+                            <p class="font-bold text-forest-shadow">{{ $order->kode }}@if ($order->queue_number) · @include('partials.queue-number', ['order' => $order, 'size' => 'sm'])@endif</p>
                             <p class="text-xs text-warm-gray">{{ $order->order_date->translatedFormat('d M H:i') }}</p>
                         </td>
                         <td class="px-5 py-4 text-forest-shadow">
@@ -106,6 +106,7 @@
                 <div class="flex items-start justify-between gap-3">
                     <div class="min-w-0">
                         <h2 id="detail-t" class="text-xl break-all">{{ $detail->kode }}</h2>
+                        @if ($detail->queue_number)<p class="my-1">@include('partials.queue-number', ['order' => $detail, 'size' => 'lg'])</p>@endif
                         <p class="text-warm-gray">{{ $detail->order_date->translatedFormat('d M Y H:i') }} · {{ $detail->tenant->name ?? 'Tenant terhapus' }}</p>
                     </div>
                     <button type="button" class="grid place-items-center w-11 h-11 rounded-lg hover:bg-sage-mist shrink-0" wire:click="closeDetail" aria-label="Tutup detail"><x-icon name="x" /></button>

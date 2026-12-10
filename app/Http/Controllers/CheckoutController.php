@@ -6,6 +6,8 @@ use App\Models\Makanan;
 use App\Models\Minuman;
 use App\Models\Order;
 use App\Models\Payment;
+use App\Models\Tenant;
+use App\Services\QueueNumber;
 use App\Support\SafeLog;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -73,11 +75,14 @@ class CheckoutController extends Controller
         try {
             DB::beginTransaction();
 
-            // Pecah per tenant
-            $byTenant = collect($prepared)->groupBy(fn ($i) => $i['product']->tenant_id);
+            // Pecah per tenant. Kunci baris tenant berurutan id naik (cegah deadlock antar checkout) —
+            // kunci ini juga yang menserialkan nomor antrian per tenant.
+            $byTenant = collect($prepared)->groupBy(fn ($i) => $i['product']->tenant_id)->sortKeys();
+            Tenant::whereIn('id', $byTenant->keys())->orderBy('id')->lockForUpdate()->get();
 
             $orders = [];
             foreach ($byTenant as $tenantId => $tenantItems) {
+                $queue = QueueNumber::next($tenantId);
                 $total = $tenantItems->sum('subtotal');
 
                 $order = Order::create([
@@ -97,6 +102,8 @@ class CheckoutController extends Controller
                     'status' => 'pending',
                     'payment_status' => 'unpaid',
                     'order_date' => now(),
+                    'queue_date' => $queue['date'],
+                    'queue_number' => $queue['number'],
                 ]);
 
                 foreach ($tenantItems as $i) {
@@ -146,7 +153,7 @@ class CheckoutController extends Controller
             'success' => true,
             'message' => 'Pesanan berhasil dibuat dan otomatis terbayar.',
             'payment_group' => $groupCode,
-            'orders' => collect($orders)->map(fn ($o) => ['id' => $o->id, 'kode' => $o->kode, 'tenant' => $o->tenant->name, 'total' => $o->total]),
+            'orders' => collect($orders)->map(fn ($o) => ['id' => $o->id, 'kode' => $o->kode, 'tenant' => $o->tenant->name, 'queue_number' => $o->queue_number, 'total' => $o->total]),
             'redirect_url' => route('payment.success', ['groupCode' => $groupCode]),
         ]);
     }

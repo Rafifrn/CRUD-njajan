@@ -239,6 +239,12 @@
             <div class="max-w-md mx-auto px-4 py-8 text-center">
                 <div class="mx-auto w-20 h-20 rounded-full bg-emerald-700 text-white grid place-items-center kasir-pop" aria-hidden="true"><svg class="w-10 h-10" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></svg></div>
                 <h2 id="kasir-ok-t" class="text-2xl mt-4">Pembayaran diterima</h2>
+                @if ($order->queue_number)
+                    <div class="mt-4 rounded-2xl bg-coffee-bean text-amber-50 py-4" data-queue-number role="status">
+                        <p class="text-sm font-semibold uppercase tracking-wider text-amber-100/80">Nomor antrian</p>
+                        <p class="text-7xl font-extrabold num leading-tight">No. {{ $order->queue_number }}</p>
+                    </div>
+                @endif
                 <p class="text-warm-gray mt-1"><b class="text-forest-shadow">{{ $order->kode }}</b> · {{ $order->customer_label }} · masuk antrian sebagai <span class="badge bg-mauve-bark text-amber-50">Walk-in</span></p>
                 @if ($order->payment?->method === 'cash')
                     <div class="card mt-6 p-5 bg-emerald-50 border-emerald-200">
