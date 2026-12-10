@@ -106,10 +106,10 @@ class MenuController extends Controller
     {
         switch ($kategori) {
             case 'makanan':
-                $item = Makanan::find($id);
+                $item = Makanan::orderable()->find($id);
                 break;
             case 'minuman':
-                $item = Minuman::find($id);
+                $item = Minuman::orderable()->find($id);
                 break;
             default:
                 return response()->json(['error' => 'Kategori tidak valid'], 400);

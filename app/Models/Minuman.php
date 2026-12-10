@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Orderable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Minuman extends Model
 {
+    use Orderable;
+
     protected $table = 'minumen';
 
     protected $fillable = ['name', 'slug', 'description', 'image', 'price', 'region', 'tenant_id', 'is_available'];

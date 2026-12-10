@@ -8,31 +8,39 @@ use App\Models\Order;
 use App\Models\Payment;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 class CheckoutController extends Controller
 {
+    public const MAX_QTY = 99;
+
     /**
      * Checkout: pecah cart jadi order per tenant, lalu buat 1 payment grup.
      */
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'items' => 'required|array|min:1',
+            'items' => 'required|array|min:1|max:50',
             'items.*.product_type' => 'required|in:makanan,minuman',
             'items.*.id' => 'required|integer',
-            'items.*.qty' => 'required|integer|min:1',
+            'items.*.qty' => 'required|integer|min:1|max:'.self::MAX_QTY,
         ]);
 
         $user = $request->user();
 
+        // Gabungkan baris duplikat (produk sama) lalu batasi qty total per produk
+        $items = collect($validated['items'])
+            ->groupBy(fn ($i) => $i['product_type'].':'.$i['id'])
+            ->map(fn ($lines) => [...$lines->first(), 'qty' => (int) $lines->sum('qty')])
+            ->values();
+
         // Validasi harga & stok server-side
-        $items = collect($validated['items']);
         $makananIds = $items->where('product_type', 'makanan')->pluck('id');
         $minumanIds = $items->where('product_type', 'minuman')->pluck('id');
 
-        $makanans = Makanan::whereIn('id', $makananIds)->get()->keyBy('id');
-        $minumans = Minuman::whereIn('id', $minumanIds)->get()->keyBy('id');
+        $makanans = Makanan::with('tenant')->whereIn('id', $makananIds)->get()->keyBy('id');
+        $minumans = Minuman::with('tenant')->whereIn('id', $minumanIds)->get()->keyBy('id');
 
         // Susun item + ambil tenant_id dari produk
         $prepared = [];
@@ -41,17 +49,14 @@ class CheckoutController extends Controller
                 ? ($makanans[$item['id']] ?? null)
                 : ($minumans[$item['id']] ?? null);
 
-            if (! $product || ! $product->is_available) {
-                return response()->json([
-                    'success' => false,
-                    'message' => "Produk {$item['id']} tidak tersedia.",
-                ], 422);
+            if (! $product) {
+                return $this->reject('Produk tidak ditemukan.');
             }
-            if (! $product->tenant_id) {
-                return response()->json([
-                    'success' => false,
-                    'message' => "Produk {$product->name} belum terhubung ke tenant.",
-                ], 422);
+            if (! $product->isOrderable()) {
+                return $this->reject("Produk {$product->name} tidak tersedia.");
+            }
+            if ($item['qty'] > self::MAX_QTY) {
+                return $this->reject("Jumlah {$product->name} maksimal ".self::MAX_QTY.'.');
             }
 
             $prepared[] = [
@@ -116,15 +121,18 @@ class CheckoutController extends Controller
             DB::commit();
         } catch (\Throwable $e) {
             DB::rollBack();
+            // OWASP: log the detail, never echo exception text to the client
+            Log::error('Checkout gagal', ['user_id' => $user->id, 'exception' => $e]);
 
             return response()->json([
                 'success' => false,
-                'message' => 'Gagal membuat pesanan: '.$e->getMessage(),
+                'message' => 'Gagal membuat pesanan. Silakan coba lagi.',
             ], 500);
         }
 
         // BYPASS PAYMENT - auto mark as paid for development
         $payment->update([
+            'method' => 'xendit_bypass',
             'status' => 'paid',
             'paid_at' => now(),
         ]);
@@ -166,6 +174,11 @@ class CheckoutController extends Controller
         $this->authorizePayment($payment);
 
         return view('payment.failed', compact('payment'));
+    }
+
+    private function reject(string $message)
+    {
+        return response()->json(['success' => false, 'message' => $message], 422);
     }
 
     private function authorizePayment(Payment $payment): void
