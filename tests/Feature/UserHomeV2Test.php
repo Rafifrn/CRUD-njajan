@@ -2,6 +2,7 @@
 
 use App\Models\Order;
 use App\Models\Tenant;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /** Round 3b: Progress (shadcn) for active orders + image-rich tenant cards without Buka/Tutup labels. */
@@ -61,13 +62,14 @@ test('home: kartu pesanan menampilkan nomor antrian, ringkasan item dengan opsi,
         ->assertSee('>'.$order->queue_number.'<', false);
 });
 
-test('home: tanpa pesanan aktif tampil empty state dengan CTA pesan', function () {
-    $html = $this->actingAs(makeUser())->get('/home')->assertOk()->assertSee('data-active-empty', false)->assertSee('Belum ada pesanan aktif')->getContent();
+test('home: tanpa pesanan aktif tampil empty state satu baris (CTA hanya di hero)', function () {
+    $html = $this->actingAs(makeUser())->get('/home')->assertOk()->assertSee('data-active-empty', false)->assertSee('Belum ada pesanan')->getContent();
     expect($html)->not->toContain('role="progressbar"');
-    expect($html)->toContain(route('order'));
+    expect(substr_count($html, 'Pesan sekarang'))->toBe(1); // hero CTA only (see UserDeclutterTest)
 });
 
-test('home: kartu toko tidak memuat label Buka/Tutup, hanya jam operasional', function () {
+test('home: kartu toko hanya berlabel bila tutup (Sudah tutup / Tutup sementara), selalu menampilkan jam', function () {
+    Carbon::setTestNow(Carbon::parse('2026-12-10 12:00', 'Asia/Jakarta'));
     Tenant::create(['name' => 'Toko Jam', 'slug' => 'toko-jam', 'is_active' => true, 'opens_at' => '08:00', 'closes_at' => '21:00']);
     Tenant::create(['name' => 'Toko Rehat', 'slug' => 'toko-rehat', 'is_active' => true, 'is_temporarily_closed' => true, 'opens_at' => '07:00', 'closes_at' => '15:00']);
     Tenant::create(['name' => 'Toko Bebas', 'slug' => 'toko-bebas', 'is_active' => true]);
@@ -75,10 +77,10 @@ test('home: kartu toko tidak memuat label Buka/Tutup, hanya jam operasional', fu
     $section = tenantSection($this->actingAs(makeUser())->get('/home')->assertOk()->getContent());
 
     expect($section)->not->toBeEmpty()
-        ->not->toMatch('/\b(Buka|Tutup|buka sekarang|sementara)\b/i')
+        ->not->toMatch('/\b(Buka|buka sekarang)\b/')
         ->not->toContain('data-tenant-closed')
-        ->toContain('08:00 – 21:00')->toContain('07:00 – 15:00')
-        ->toContain('Jam belum diatur');
+        ->and(substr_count($section, 'Tutup sementara'))->toBe(1)->and(substr_count($section, 'Sudah tutup'))->toBe(0)
+        ->and($section)->toContain('08:00 – 21:00')->toContain('07:00 – 15:00')->toContain('Jam belum diatur');
 });
 
 test('home: toko buka tetap diurutkan lebih dulu secara diam-diam', function () {
@@ -136,14 +138,4 @@ test('home: jumlah query tetap untuk grid toko dengan thumbnail dan harga (tanpa
     }
 
     expect($count())->toBe($few);
-});
-
-test('home: hero menampilkan jumlah pesanan aktif', function () {
-    $user = makeUser();
-    $tenant = makeTenant();
-    activeOrder($user, $tenant, 'pending');
-    activeOrder($user, $tenant, 'diproses');
-    activeOrder($user, $tenant, 'selesai');
-
-    $this->actingAs($user)->get('/home')->assertOk()->assertSeeInOrder(['data-active-count', '>2<'], false);
 });

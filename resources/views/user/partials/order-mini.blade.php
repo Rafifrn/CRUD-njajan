@@ -18,31 +18,29 @@
             @endif
         </div>
         <div class="min-w-0 flex-1">
-            <div class="flex items-center justify-between gap-2">
-                <span class="shrink-0">
-                    <span class="badge hidden bg-sage-mist text-deep-forest group-data-[status=pending]/o:inline-flex">Menunggu</span>
-                    <span class="badge hidden bg-amber-200 text-coffee-bean group-data-[status=diproses]/o:inline-flex">Diproses</span>
-                    <span class="badge hidden gap-1 bg-emerald-100 text-emerald-900 group-data-[status=selesai]/o:inline-flex"><x-icon name="check" class="size-3.5" />Siap diambil</span>
-                    <span class="badge hidden bg-red-100 text-red-800 group-data-[status=dibatalkan]/o:inline-flex">Dibatalkan</span>
-                </span>
-                <time class="truncate text-xs text-warm-gray" data-ago datetime="{{ $order->created_at?->toIso8601String() }}">{{ \App\Support\MyOrders::ago($order->created_at) }}</time>
+            <div class="flex items-baseline justify-between gap-2">
+                <h3 class="truncate font-semibold leading-snug">{{ $tenantName }}</h3>
+                <time class="shrink-0 text-xs text-warm-gray" data-ago datetime="{{ $order->created_at?->toIso8601String() }}">{{ \App\Support\MyOrders::ago($order->created_at) }}</time>
             </div>
-            <h3 class="mt-1.5 truncate font-semibold leading-snug">{{ $tenantName }}</h3>
             <p class="truncate text-sm text-warm-gray">{{ \App\Support\MyOrders::summary($order) }}</p>
         </div>
     </div>
 
-    <div>
+    {{-- one status indicator: the Progress + its labels. Current step = bold + dark (+ a check once ready), never colour alone --}}
+    @if ($order->status !== 'dibatalkan')
+    <div class="group-data-[status=dibatalkan]/o:hidden">
         {{-- shadcn/ui Progress (Radix a11y): indicator is full width and slid left by (100 - value)% --}}
         <div class="progress" role="progressbar" aria-label="Progres pesanan {{ $tenantName }}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $value }}" aria-valuetext="{{ $valueText }}">
             <div class="progress__bar" style="transform: translateX(-{{ 100 - $value }}%)"></div>
         </div>
         <div class="mt-2 flex justify-between text-xs text-warm-gray" aria-hidden="true">
-            <span class="font-semibold text-coffee-bean">Dipesan</span>
-            <span class="group-data-[status=diproses]/o:font-semibold group-data-[status=diproses]/o:text-coffee-bean group-data-[status=selesai]/o:font-semibold group-data-[status=selesai]/o:text-coffee-bean">Diproses</span>
-            <span class="group-data-[status=selesai]/o:font-semibold group-data-[status=selesai]/o:text-emerald-800">Siap</span>
+            <span class="group-data-[status=pending]/o:font-bold group-data-[status=pending]/o:text-coffee-bean">Dipesan</span>
+            <span class="group-data-[status=diproses]/o:font-bold group-data-[status=diproses]/o:text-coffee-bean">Diproses</span>
+            <span class="inline-flex items-center gap-1 group-data-[status=selesai]/o:font-bold group-data-[status=selesai]/o:text-emerald-800"><x-icon name="check" class="hidden size-3.5 group-data-[status=selesai]/o:block" />Siap</span>
         </div>
     </div>
+    @endif
+    <p class="hidden text-sm font-semibold text-red-800 group-data-[status=dibatalkan]/o:block">Dibatalkan</p>
 
     <a href="{{ route('pesanan') }}" class="mt-auto inline-flex min-h-11 items-center gap-1.5 self-start text-sm font-semibold after:absolute after:inset-0 after:rounded-2xl after:content-[''] focus-visible:outline-none">
         Lihat detail <x-icon name="arrow" class="size-4 transition-transform duration-200 group-hover/o:translate-x-0.5" />
