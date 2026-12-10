@@ -11,13 +11,14 @@ use Illuminate\Support\Facades\Auth;
 class OrderController extends Controller
 {
     /**
-     * PESANAN: order milik user yang login (status aktif hari ini).
+     * PESANAN: order milik user yang login hari ini, tanpa yang sudah selesai (itu ada di Riwayat).
      */
     public function myOrders()
     {
         $orders = Order::with(['tenant', 'orderItems', 'payment'])
             ->where('user_id', Auth::id())
             ->whereDate('order_date', today())
+            ->notCompleted()
             ->orderBy('created_at', 'desc')
             ->get();
 
@@ -65,7 +66,7 @@ class OrderController extends Controller
     public function updateStatus(UpdateOrderRequest $request, Order $order)
     {
         $request->validate([
-            'status' => 'required|in:pending,diproses,selesai,dibatalkan',
+            'status' => 'required|in:pending,diproses,selesai,diambil,dibatalkan',
             'reason' => 'required_if:status,dibatalkan|nullable|string|min:5|max:255',
         ]);
 

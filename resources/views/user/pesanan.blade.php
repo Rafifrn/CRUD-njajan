@@ -3,7 +3,7 @@
 @section('live', 'data-live')
 @section('content')
 <h1 class="page-title">Pesanan Saya</h1>
-<p class="page-sub mb-6">Status pesanan hari ini · {{ now()->translatedFormat('d F Y') }}</p>
+<p class="page-sub mb-6">Pesanan yang sedang berjalan hari ini · {{ now()->translatedFormat('d F Y') }}</p>
 @if (session('success'))<div class="mb-6 p-4 rounded-xl bg-sage-mist text-deep-forest" role="status">{{ session('success') }}</div>@endif
 
 <div class="space-y-5">
@@ -21,13 +21,14 @@
         </header>
         <div class="px-6 py-5">
             @include('user.partials.order-steps', ['status' => $order->status])
+            @if ($order->auto_complete_at)<p class="-mt-1 mb-4 text-xs text-warm-gray" data-auto-complete>Otomatis selesai pukul {{ $order->auto_complete_at->format('H:i') }}</p>@endif
             <ul class="divide-y divide-warm-sand/50 text-sm">
                 @foreach ($order->orderItems as $item)
                     <li class="flex justify-between py-2.5"><span class="font-medium">{{ $item->qty }}× {{ $item->name }}@if ($item->options_label)<span class="block text-xs text-warm-gray font-normal" data-item-options>{{ $item->options_label }}</span>@endif</span><span class="font-bold">Rp{{ number_format($item->subtotal, 0, ',', '.') }}</span></li>
                 @endforeach
             </ul>
             <div class="flex justify-between font-bold text-lg mt-3 pt-3 border-t border-warm-sand"><span>Total</span><span>Rp{{ number_format($order->total, 0, ',', '.') }}</span></div>
-            @if ($order->payment_status === 'paid' && $order->status === 'selesai')
+            @if ($order->payment_status === 'paid' && in_array($order->status, ['selesai', 'diambil'], true))
                 <a href="{{ route('struk', $order->payment_group) }}" class="btn btn-soft btn-sm mt-4"><x-icon name="receipt" class="w-4 h-4" /> Lihat struk digital</a>
             @endif
         </div>
@@ -35,7 +36,8 @@
 @empty
     <div class="text-center py-20">
         <x-icon name="receipt" class="w-14 h-14 mx-auto text-warm-gray mb-3" />
-        <p class="text-lg text-warm-gray mb-6">Belum ada pesanan hari ini.</p>
+        <p class="text-lg text-warm-gray">Belum ada pesanan aktif hari ini.</p>
+        <p class="mt-1 mb-6 text-warm-gray">Pesanan yang sudah selesai ada di <a href="{{ route('history') }}" class="font-semibold underline underline-offset-4 hover:text-coffee-bean">Riwayat</a>.</p>
         <a href="{{ route('order') }}" class="btn btn-primary">Mulai Pesan</a>
     </div>
 @endforelse

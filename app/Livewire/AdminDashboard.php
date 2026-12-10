@@ -24,7 +24,7 @@ class AdminDashboard extends Component
             'orderHariIni' => Order::whereBetween('order_date', [today(), today()->endOfDay()])->count(),
             'orderPending' => Order::where('status', 'pending')->count(),
             'orderDiproses' => Order::where('status', 'diproses')->count(),
-            'orderSelesai' => Order::where('status', 'selesai')->count(),
+            'orderSelesai' => Order::completed()->count(),
             'totalTenant' => Tenant::count(),
             'totalUser' => User::where('role', 'user')->count(),
             'totalProduk' => Makanan::count() + Minuman::count(),

@@ -41,7 +41,7 @@ test('status: hanya pesanan hari ini milik sendiri, field di-whitelist, tanpa PI
     expect($res->headers->get('Cache-Control'))->toContain('no-store');
     $rows = $res->json('orders');
     expect($rows)->toHaveCount(1);
-    expect(array_keys($rows[0]))->toEqualCanonicalizing(['id', 'kode', 'status', 'queue_number', 'tenant', 'updated_at']);
+    expect(array_keys($rows[0]))->toEqualCanonicalizing(['id', 'kode', 'status', 'queue_number', 'tenant', 'auto_complete_at', 'updated_at']);
     expect($rows[0])->toMatchArray(['id' => $mine->id, 'kode' => $mine->kode, 'status' => 'diproses', 'tenant' => $tenant->name, 'queue_number' => $mine->queue_number]);
     expect($res->getContent())->not->toContain($other->name)->not->toContain($me->phone)->not->toContain('ORD-LAMA');
 });
@@ -108,7 +108,7 @@ test('flash toast dirender sekali dan aman dari XSS (nama toko berisi </script>)
 
 // ---------- layout boot: orders + poll only when active ----------
 
-test('layout user: poll hanya aktif jika ada pesanan pending/diproses hari ini', function () {
+test('layout user: poll hanya aktif jika ada pesanan pending/diproses/siap diambil hari ini', function () {
     $user = makeUser();
     $tenant = makeTenant();
 
@@ -118,9 +118,15 @@ test('layout user: poll hanya aktif jika ada pesanan pending/diproses hari ini',
     $boot = bootJson($this->actingAs($user)->get('/home')->assertOk());
     expect($boot['poll'])->toBe('/pesanan/status')->and($boot['orders'])->toHaveCount(1);
 
+    // ready for pickup: keep polling so the card can leave /home when it auto-completes
     Order::where('user_id', $user->id)->update(['status' => 'selesai']);
     $boot = bootJson($this->actingAs($user)->get('/home')->assertOk());
-    expect($boot['poll'] ?? null)->toBeNull()->and($boot['orders'])->toHaveCount(1);
+    expect($boot['poll'])->toBe('/pesanan/status')->and($boot['orders'])->toHaveCount(1);
+
+    // completed: gone from the boot data, nothing left to wait for
+    Order::where('user_id', $user->id)->update(['status' => 'diambil']);
+    $boot = bootJson($this->actingAs($user)->get('/home')->assertOk());
+    expect($boot['poll'] ?? null)->toBeNull()->and($boot['orders'])->toHaveCount(0);
 });
 
 test('toaster: satu region notifikasi dan satu announcer aria-live', function () {

@@ -61,7 +61,7 @@ class AdminOrders extends Component
     public function updateStatus(int $orderId, string $status): void
     {
         // cancelling needs a reason -> cancel(); a cancelled order is final
-        if (! in_array($status, ['pending', 'diproses', 'selesai'], true)) {
+        if (! in_array($status, ['pending', 'diproses', 'selesai', 'diambil'], true)) {
             return;
         }
         $order = Order::findOrFail($orderId);
@@ -103,7 +103,11 @@ class AdminOrders extends Component
                 ->where('kode', 'like', "%{$this->search}%")
                 ->orWhere('customer_name', 'like', "%{$this->search}%")
                 ->orWhereHas('user', fn ($u) => $u->where('name', 'like', "%{$this->search}%"))))
-            ->when($this->filterStatus !== 'semua', fn ($q) => $q->where('status', $this->filterStatus))
+            ->when($this->filterStatus !== 'semua', fn ($q) => match ($this->filterStatus) {
+                'selesai' => $q->ready(), // "Siap diambil", expired ones already count as Selesai
+                'diambil' => $q->completed(),
+                default => $q->where('status', $this->filterStatus),
+            })
             ->when($this->filterTenant !== 'semua', fn ($q) => $q->whereHas('tenant', fn ($t) => $t->where('slug', $this->filterTenant)))
             ->orderByDesc('order_date')
             ->paginate(15);

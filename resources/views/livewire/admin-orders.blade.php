@@ -12,7 +12,8 @@
             <option value="semua">Semua Status</option>
             <option value="pending">Pending</option>
             <option value="diproses">Diproses</option>
-            <option value="selesai">Selesai</option>
+            <option value="selesai">Siap diambil</option>
+            <option value="diambil">Selesai</option>
             <option value="dibatalkan">Dibatalkan</option>
         </select>
         <select wire:model.live="filterTenant" class="field">
@@ -64,8 +65,8 @@
                                 <div class="flex items-center gap-2">
                                     <select wire:change="updateStatus({{ $order->id }}, $event.target.value)" aria-label="Status {{ $order->kode }}"
                                             class="field !py-1.5 text-xs">
-                                        @foreach (['pending', 'diproses', 'selesai'] as $s)
-                                            <option value="{{ $s }}" {{ $order->status === $s ? 'selected' : '' }}>{{ ucfirst($s) }}</option>
+                                        @foreach (['pending', 'diproses', 'selesai', 'diambil'] as $s)
+                                            <option value="{{ $s }}" {{ $order->display_status === $s ? 'selected' : '' }}>{{ $s === 'pending' ? 'Pending' : \App\Models\Order::statusLabel($s) }}</option>
                                         @endforeach
                                     </select>
                                     <button type="button" class="text-xs font-bold text-red-700 hover:underline min-h-9 px-1"

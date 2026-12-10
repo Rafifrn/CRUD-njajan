@@ -7,10 +7,11 @@ use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 
-/** Today's orders of the signed-in customer, loaded once per request (layout boot data, /home strip, /pesanan/status). */
+/** Today's not-yet-completed orders of the signed-in customer, loaded once per request (layout boot data, /home strip, /pesanan/status). */
 class MyOrders
 {
-    public const ACTIVE = ['pending', 'diproses'];
+    /** Statuses the browser keeps polling for: a ready order is still waiting to disappear (auto-complete). */
+    public const ACTIVE = ['pending', 'diproses', 'selesai'];
 
     /** @return Collection<int, Order> newest first, tenant loaded */
     public static function today(?User $user): Collection
@@ -24,6 +25,7 @@ class MyOrders
             $cache->set($key, Order::with('tenant:id,name')
                 ->where('user_id', $user->id)
                 ->whereDate('order_date', today())
+                ->notCompleted() // picked-up / expired-ready orders live in Riwayat only
                 ->latest('id')
                 ->limit(50)
                 ->get());
@@ -37,6 +39,7 @@ class MyOrders
         'pending' => [33, 'Menunggu diproses'],
         'diproses' => [66, 'Sedang diproses'],
         'selesai' => [100, 'Siap diambil'],
+        'diambil' => [100, 'Selesai'],
         'dibatalkan' => [0, 'Dibatalkan'],
     ];
 
@@ -76,6 +79,7 @@ class MyOrders
             'status' => $o->status,
             'queue_number' => $o->queue_number,
             'tenant' => $o->tenant?->name ?? 'Toko',
+            'auto_complete_at' => $o->auto_complete_at?->toIso8601String(),
             'updated_at' => $o->updated_at?->toIso8601String(),
         ];
     }

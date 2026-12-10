@@ -65,7 +65,7 @@
                             </td>
                             <td class="px-5 py-4 text-right">
                                 <p class="font-bold text-forest-shadow">Rp{{ number_format($order->total, 0, ',', '.') }}</p>
-                                <p class="text-xs font-bold {{ $order->status === 'selesai' ? 'text-forest-shadow' : ($order->status === 'dibatalkan' ? 'text-red-700' : 'text-warm-gray') }}">{{ ucfirst($order->status) }}</p>
+                                <p class="text-xs font-bold {{ in_array($order->status, ['selesai', 'diambil'], true) ? 'text-forest-shadow' : ($order->status === 'dibatalkan' ? 'text-red-700' : 'text-warm-gray') }}">{{ \App\Models\Order::statusLabel($order->display_status) }}</p>
                             </td>
                         </tr>
                     @empty
