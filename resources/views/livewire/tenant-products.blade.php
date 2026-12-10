@@ -113,7 +113,9 @@
                                  aria-checked comes from the server on every render, so a morph after "Urungkan" can't
                                  leave a stale client-side `checked` property behind (BUG-1). --}}
                             <button type="button" role="switch" aria-checked="{{ $p['available'] ? 'true' : 'false' }}"
-                                    wire:click="toggleAvailable('{{ $p['type'] }}', {{ $p['id'] }})" wire:loading.attr="disabled"
+                                    wire:click="toggleAvailable('{{ $p['type'] }}', {{ $p['id'] }})"
+                                    {{-- not `disabled`: a disabled button drops keyboard focus mid-request --}}
+                                    wire:loading.attr="aria-busy" wire:loading.class="pointer-events-none opacity-60" wire:target="toggleAvailable"
                                     aria-label="Tersedia: {{ $p['name'] }}"
                                     class="group flex items-center gap-2 min-h-11 cursor-pointer select-none rounded-lg focus-visible:outline-2 focus-visible:outline-coffee-bean focus-visible:outline-offset-2">
                                 <span class="text-sm font-semibold {{ $p['available'] ? 'text-emerald-800' : 'text-red-700' }}">{{ $p['available'] ? 'Tersedia' : 'Habis' }}</span>

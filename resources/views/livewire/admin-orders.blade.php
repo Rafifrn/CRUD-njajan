@@ -108,7 +108,7 @@
                         <h2 id="detail-t" class="text-xl break-all">{{ $detail->kode }}</h2>
                         <p class="text-warm-gray">{{ $detail->order_date->translatedFormat('d M Y H:i') }} · {{ $detail->tenant->name ?? 'Tenant terhapus' }}</p>
                     </div>
-                    <button type="button" class="grid place-items-center w-11 h-11 rounded-lg hover:bg-sage-mist shrink-0" wire:click="closeDetail" aria-label="Tutup detail">✕</button>
+                    <button type="button" class="grid place-items-center w-11 h-11 rounded-lg hover:bg-sage-mist shrink-0" wire:click="closeDetail" aria-label="Tutup detail"><x-icon name="x" /></button>
                 </div>
 
                 @if ($cancel)
