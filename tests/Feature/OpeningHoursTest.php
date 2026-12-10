@@ -251,7 +251,7 @@ test('admin: jam sama ditolak', function () {
 
 // --- badges -------------------------------------------------------------------
 
-test('/home: badge Tutup · Buka HH:MM, Tutup sementara, dan Buka', function () {
+test('/home (v2): tanpa badge Buka/Tutup, hanya jam; toko tutup tetap tampil dan terurut setelah yang buka', function () {
     Carbon::setTestNow(Carbon::parse('2026-12-10 20:00', 'Asia/Jakarta'));
     $byHours = hoursTenant('08:00', '17:00');
     $byHours->update(['name' => 'Warung Jam']);
@@ -260,10 +260,11 @@ test('/home: badge Tutup · Buka HH:MM, Tutup sementara, dan Buka', function () 
     hoursTenant(null, null)->update(['name' => 'Warung Selalu']);
 
     $html = $this->actingAs(makeUser())->get('/home')->assertOk()
-        ->assertSee('Tutup · Buka 08:00')->assertSee('Tutup sementara')
-        ->assertSee('Warung Jam')->assertSee('Warung Libur')->assertSee('Warung Selalu')->getContent();
+        ->assertDontSee('Tutup · Buka 08:00')->assertDontSee('Tutup sementara')
+        ->assertSee('08:00 – 17:00')->assertSee('Jam belum diatur')
+        ->assertSeeInOrder(['Warung Selalu', 'Warung Jam', 'Warung Libur'])->getContent();
 
-    expect(substr_count($html, 'data-tenant-closed'))->toBe(2);
+    expect(substr_count($html, 'data-tenant-closed'))->toBe(0);
 });
 
 test('/order: produk toko tutup tampil, ber-badge Tutup dan tombol tambah nonaktif', function () {

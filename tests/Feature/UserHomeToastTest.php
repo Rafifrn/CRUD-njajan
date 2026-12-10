@@ -131,10 +131,10 @@ test('toaster: satu region notifikasi dan satu announcer aria-live', function ()
 
 // ---------- /home ----------
 
-test('home: strip pesanan aktif hanya ada jika ada pesanan', function () {
+test('home: kartu pesanan aktif hanya ada jika ada pesanan (selain itu empty state)', function () {
     $user = makeUser();
     $tenant = makeTenant();
-    $this->actingAs($user)->get('/home')->assertOk()->assertDontSee('data-active-orders', false);
+    $this->actingAs($user)->get('/home')->assertOk()->assertDontSee('data-live-order', false)->assertSee('data-active-empty', false);
 
     checkoutAt($tenant, $user)->assertOk();
     $order = Order::where('user_id', $user->id)->first();
@@ -142,7 +142,7 @@ test('home: strip pesanan aktif hanya ada jika ada pesanan', function () {
         ->assertSee('data-active-orders', false)
         ->assertSee('data-live-order="'.$order->id.'"', false)
         ->assertSee('data-status="pending"', false)
-        ->assertSee('No. '.$order->queue_number);
+        ->assertSee('data-queue-number>'.$order->queue_number.'<', false);
 });
 
 test('home: pesanan dibatalkan, kemarin, dan milik orang lain tidak muncul di strip', function () {
@@ -152,23 +152,23 @@ test('home: pesanan dibatalkan, kemarin, dan milik orang lain tidak muncul di st
     Order::where('user_id', $user->id)->update(['status' => 'dibatalkan']);
     checkoutAt($tenant, makeUser())->assertOk();
 
-    $this->actingAs($user)->get('/home')->assertOk()->assertDontSee('data-active-orders', false);
+    $this->actingAs($user)->get('/home')->assertOk()->assertDontSee('data-live-order', false)->assertSee('data-active-empty', false);
 });
 
-test('home: toko tutup diurutkan setelah toko buka, tiap kartu menautkan menu toko', function () {
+test('home: toko tutup diurutkan setelah toko buka (tanpa label), tiap kartu menautkan menu toko', function () {
     $closed = Tenant::create(['name' => 'AAA Tutup', 'slug' => 'aaa-tutup', 'is_active' => true, 'is_temporarily_closed' => true]);
     $open = Tenant::create(['name' => 'ZZZ Buka', 'slug' => 'zzz-buka', 'is_active' => true]);
 
     $this->actingAs(makeUser())->get('/home')->assertOk()
         ->assertSeeInOrder(['ZZZ Buka', 'AAA Tutup'])
         ->assertSee('order?tenant=zzz-buka', false)
-        ->assertSee('data-tenant-closed', false);
+        ->assertDontSee('data-tenant-closed', false);
 });
 
 test('home: nama depan di sapaan dan empty state tanpa toko', function () {
     $user = makeUser('user', ['name' => 'Budi Santoso']);
     $res = $this->actingAs($user)->get('/home')->assertOk()->assertSee('Belum ada toko');
-    expect($res->getContent())->toMatch('/<h1[^>]*>\s*Selamat (pagi|siang|sore|malam), Budi\s*<\/h1>/');
+    expect($res->getContent())->toMatch('/<h1[^>]*>\s*Selamat (pagi|siang|sore|malam), <span[^>]*>Budi<\/span>\s*<\/h1>/');
 });
 
 test('home: jumlah query tidak tumbuh dengan jumlah toko (tanpa N+1)', function () {
