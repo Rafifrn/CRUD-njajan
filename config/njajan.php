@@ -13,4 +13,10 @@ return [
      * Checkout and kasir reject anything above it up front with a 422 (OWASP: resource/business-logic limits).
      */
     'max_order_total' => (int) env('NJAJAN_MAX_ORDER_TOTAL', 99999999),
+
+    /*
+     * Minutes an order stays "Siap diambil" (status selesai) before it completes itself (status diambil, shown as "Selesai").
+     * Applied by the orders:complete-ready scheduler command AND at read time (Order::active()/completed()).
+     */
+    'auto_complete_minutes' => (int) env('NJAJAN_AUTO_COMPLETE_MINUTES', 60),
 ];

@@ -2,8 +2,10 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 class Order extends Model
@@ -26,13 +28,21 @@ class Order extends Model
         'created_by',
         'queue_date',
         'queue_number',
+        'ready_at',
+        'completed_at',
     ];
 
     public const SOURCE_ONLINE = 'online';
 
     public const SOURCE_WALK_IN = 'walk_in';
 
-    public const STATUS_LABELS = ['pending' => 'Menunggu', 'diproses' => 'Diproses', 'selesai' => 'Selesai', 'dibatalkan' => 'Dibatalkan'];
+    /** 'selesai' = ready for pickup (shown "Siap diambil"; the value predates auto-complete, so it was not renamed). */
+    public const STATUS_READY = 'selesai';
+
+    /** 'diambil' = picked up / auto-completed (shown "Selesai"). Terminal; only Riwayat shows it to customers. */
+    public const STATUS_PICKED_UP = 'diambil';
+
+    public const STATUS_LABELS = ['pending' => 'Menunggu', 'diproses' => 'Diproses', 'selesai' => 'Siap diambil', 'diambil' => 'Selesai', 'dibatalkan' => 'Dibatalkan'];
 
     public static function statusLabel(?string $status): string
     {
@@ -48,9 +58,124 @@ class Order extends Model
     protected $casts = [
         'items' => 'array',
         'order_date' => 'datetime',
+        'ready_at' => 'datetime',
+        'completed_at' => 'datetime',
         'queue_date' => 'date:Y-m-d',
         'total' => 'decimal:2',
     ];
+
+    /** The one place ready_at / completed_at follow status, whichever path changed it (tenant, admin, kasir, command). */
+    protected static function booted(): void
+    {
+        static::saving(function (Order $order) {
+            if (! $order->isDirty('status')) {
+                return;
+            }
+            // an explicitly set value (tests, imports) wins over the automatic stamp
+            $stamp = fn (string $column, $value) => $order->isDirty($column) || $order->setAttribute($column, $value);
+
+            if ($order->status === self::STATUS_READY) {
+                $stamp('ready_at', now());
+                $stamp('completed_at', null);
+            } elseif ($order->status === self::STATUS_PICKED_UP) {
+                $stamp('completed_at', now());
+            } else { // moved back (or never ready): the countdown no longer applies
+                $order->ready_at = null;
+                $order->completed_at = null;
+            }
+        });
+    }
+
+    public static function autoCompleteMinutes(): int
+    {
+        return max(1, (int) config('njajan.auto_complete_minutes', 60));
+    }
+
+    private static function readyBefore(): Carbon
+    {
+        return now()->subMinutes(self::autoCompleteMinutes());
+    }
+
+    /** Ready for pickup and not yet past the auto-complete window. A missing ready_at never expires (the command ignores it too). */
+    public function scopeReady(Builder $q): void
+    {
+        $q->where('status', self::STATUS_READY)
+            ->where(fn ($w) => $w->whereNull('ready_at')->orWhere('ready_at', '>', self::readyBefore()));
+    }
+
+    /** Picked up, or ready for longer than the window (so the UI is right even if the scheduler lags). */
+    public function scopeCompleted(Builder $q): void
+    {
+        $q->where(fn ($w) => $w->where('status', self::STATUS_PICKED_UP)
+            ->orWhere(fn ($x) => $x->where('status', self::STATUS_READY)->where('ready_at', '<=', self::readyBefore())));
+    }
+
+    /** In progress or waiting for pickup: what a tenant queue and "Pesanan aktif" show. */
+    public function scopeActive(Builder $q): void
+    {
+        $q->where(fn ($w) => $w->whereIn('status', ['pending', 'diproses'])->orWhere(fn ($x) => $x->ready()));
+    }
+
+    /** Everything a customer still sees on Pesanan Saya / Beranda: active plus cancelled. */
+    public function scopeNotCompleted(Builder $q): void
+    {
+        $q->where(fn ($w) => $w->active()->orWhere('status', 'dibatalkan'));
+    }
+
+    /** Leaves the tenant's active queue: completed or cancelled. */
+    public function scopeInactive(Builder $q): void
+    {
+        $q->where(fn ($w) => $w->completed()->orWhere('status', 'dibatalkan'));
+    }
+
+    /** Status to show: an expired 'selesai' already reads as picked up before the scheduler has moved it. */
+    public function getDisplayStatusAttribute(): string
+    {
+        return $this->status === self::STATUS_READY && $this->ready_at && $this->ready_at->lte(self::readyBefore())
+            ? self::STATUS_PICKED_UP
+            : (string) $this->status;
+    }
+
+    /** When a ready order completes itself; null for any other status. */
+    public function getAutoCompleteAtAttribute(): ?Carbon
+    {
+        return $this->status === self::STATUS_READY && $this->ready_at
+            ? $this->ready_at->copy()->addMinutes(self::autoCompleteMinutes())
+            : null;
+    }
+
+    /**
+     * Move every expired 'selesai' order to 'diambil' (completed_at = ready_at + window) with an audit row.
+     * Idempotent: each row is claimed with status='selesai' in the UPDATE, so a tenant tapping "Sudah diambil"
+     * or a second runner never double-completes. Returns how many this call completed.
+     */
+    public static function completeExpired(): int
+    {
+        $done = 0;
+        self::query()->where('status', self::STATUS_READY)->where('ready_at', '<=', self::readyBefore())
+            ->chunkById(200, function ($orders) use (&$done) {
+                foreach ($orders as $order) {
+                    $done += DB::transaction(function () use ($order) {
+                        $moved = self::whereKey($order->id)->where('status', self::STATUS_READY)->update([
+                            'status' => self::STATUS_PICKED_UP,
+                            'completed_at' => $order->ready_at->copy()->addMinutes(self::autoCompleteMinutes()),
+                        ]);
+                        if ($moved) {
+                            $order->statusLogs()->create([
+                                'from_status' => self::STATUS_READY,
+                                'to_status' => self::STATUS_PICKED_UP,
+                                'by_user_id' => null,
+                                'reason' => 'Otomatis selesai',
+                            ]);
+                        }
+
+                        return $moved;
+                    });
+                }
+            });
+
+        return $done;
+    }
 
     public function user()
     {
