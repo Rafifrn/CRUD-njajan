@@ -22,9 +22,10 @@
                 <p class="text-3xl font-bold mt-1 num">{{ number_format($r['count'], 0, ',', '.') }}</p>
                 <p class="text-sm text-warm-gray mt-1"><span class="num">{{ $split['kasir']['count'] }}</span> kasir · <span class="num">{{ $split['online']['count'] }}</span> online</p>
             </div>
-            <div class="card p-5">
+            <div class="card p-5 min-w-0">
                 <p class="text-sm font-semibold text-warm-gray">Rata-rata / pesanan</p>
-                <p class="text-3xl font-bold mt-1 num">{{ $rp($r['average']) }}</p>
+                {{-- smaller on phones + wrap as a last resort: 7-digit averages overflow a half-width card at 390px --}}
+                <p class="text-xl sm:text-3xl font-bold mt-1 num [overflow-wrap:anywhere]">{{ $rp($r['average']) }}</p>
                 <p class="text-sm text-warm-gray mt-1">nilai belanja per pesanan</p>
             </div>
             <div class="card p-5">
