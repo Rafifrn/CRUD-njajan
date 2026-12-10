@@ -6,6 +6,7 @@
 
 use App\Livewire\AdminOrders;
 use App\Livewire\TenantProducts;
+use App\Models\Order;
 use App\Services\RevenueReport;
 use App\Services\WalkInOrderService;
 use Illuminate\Support\Carbon;
@@ -122,7 +123,7 @@ test('GAP-1: online order detail shows Online source and the account name', func
     $nasi = makeMakanan($tenant, ['name' => 'Nasi Goreng', 'price' => 15000]);
     $user = makeUser('user', ['name' => 'Budi Online']);
     $this->actingAs($user)->postJson('/checkout', ['items' => [['product_type' => 'makanan', 'id' => $nasi->id, 'qty' => 1]]])->assertOk();
-    $order = App\Models\Order::firstOrFail();
+    $order = Order::firstOrFail();
 
     Livewire::actingAs(makeUser('admin'))->test(AdminOrders::class)
         ->call('showDetail', $order->id)

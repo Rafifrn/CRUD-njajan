@@ -7,7 +7,6 @@
  * locale messages, CSV special chars, idempotency key reuse with a different payload.
  */
 
-use App\Livewire\AdminDashboard;
 use App\Livewire\AdminOrders;
 use App\Livewire\TenantKasir;
 use App\Livewire\TenantProducts;
@@ -311,7 +310,7 @@ test('QA: tenant tidak bisa mengunduh CSV tenant lain lewat ?tenant=', function 
 
 test('QA: CSV aman untuk koma, titik koma, kutip, dan baris baru di nama', function () {
     [$tenant, $kasir] = qaSetup();
-    $weird = makeMakanan($tenant, ['name' => "Mie \"Spesial\"; pedas, level 5", 'price' => 10000]);
+    $weird = makeMakanan($tenant, ['name' => 'Mie "Spesial"; pedas, level 5', 'price' => 10000]);
     app(WalkInOrderService::class)->create($kasir, [qaLine($weird, 1)], "Bu Siti;\nRT 03, \"Blok A\"", null, 'cash', 10000, 'csv');
     $tenant->update(['name' => "Warung; \"Enak\",\nJaya"]);
 

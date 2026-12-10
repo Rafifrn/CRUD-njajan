@@ -15,8 +15,11 @@ use App\Models\Order;
 use App\Models\Payment;
 use App\Services\WalkInOrderService;
 use App\Support\Csv;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
@@ -242,7 +245,7 @@ test('menu delete only removes the stored file of that tenant product (path from
     $other = makeMakanan(makeTenant(), ['image' => 'victim.txt']);
 
     expect(fn () => Livewire::actingAs($kasir)->test(TenantProducts::class)->call('delete', 'makanan', $other->id))
-        ->toThrow(Illuminate\Database\Eloquent\ModelNotFoundException::class);
+        ->toThrow(ModelNotFoundException::class);
     Storage::disk('public')->assertExists('victim.txt');
 });
 
@@ -270,7 +273,7 @@ test('tenant cannot reassign product to another tenant via extra Livewire props'
 function secCaptureLogs(): ArrayObject
 {
     $logged = new ArrayObject;
-    Illuminate\Support\Facades\Log::listen(function ($e) use ($logged) {
+    Log::listen(function ($e) use ($logged) {
         $logged[] = $e->message.' '.json_encode(array_map(fn ($v) => $v instanceof Throwable ? get_class($v).' '.$v->getMessage() : $v, $e->context));
     });
 
@@ -281,7 +284,7 @@ function secCaptureLogs(): ArrayObject
 function secFailOrderInsert(): void
 {
     Order::creating(function (Order $o) {
-        throw new Illuminate\Database\QueryException('mysql',
+        throw new QueryException('mysql',
             'insert into `orders` (`customer_name`, `customer_phone`) values (?, ?)',
             [$o->customer_name ?? 'Budi Online', $o->customer_phone], new PDOException('SQLSTATE[HY000]: Lock wait timeout exceeded'));
     });
