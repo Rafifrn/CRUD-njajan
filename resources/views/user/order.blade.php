@@ -64,7 +64,7 @@
                     @endif
                 </div>
                 <div class="flex flex-1 flex-col p-3">
-                    <h2 class="min-h-[2.5rem] font-sans text-[15px] font-bold leading-tight" style="font-family:var(--font-sans);letter-spacing:0"><button type="button" class="line-clamp-2 block w-full text-left">{{ $p->name }}</button></h2>
+                    <h2 class="min-h-[2.5rem] font-sans text-[15px] font-bold leading-tight" style="font-family:var(--font-sans);letter-spacing:0"><button type="button" class="line-clamp-2 w-full text-left">{{ $p->name }}</button></h2>
                     <p class="mt-0.5 truncate text-xs text-warm-gray">{{ $p->tenant->name ?? 'Tenant' }}</p>
                     <div class="mt-2 flex items-baseline justify-between gap-2">
                         <span class="num font-bold">Rp{{ number_format($p->price, 0, ',', '.') }}</span>
