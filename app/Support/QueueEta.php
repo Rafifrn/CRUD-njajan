@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use App\Models\Makanan;
+use App\Models\Minuman;
 use App\Models\Order;
 use Illuminate\Support\Collection;
 
@@ -26,20 +28,44 @@ class QueueEta
 
     /**
      * Duration of ONE order, in minutes. The single place that decides how its items combine: items of an order are prepared
-     * together, so the longest one counts. shortcut: to make a kitchen with one cook sum them instead,
+     * together, so the longest one counts. An item without a snapshot (legacy row, from before the column existed) uses the
+     * product's CURRENT prep time ($current, keyed "makanan:12", see currentPrep()), else the configured default. shortcut: to make a kitchen with one cook sum them instead,
      * change this to ->sum() (and its test) – nothing else needs to move.
      */
-    public static function duration(Order $order): int
+    public static function duration(Order $order, array $current = []): int
     {
         $default = max(1, (int) config('njajan.default_prep_minutes', 10));
-        $longest = $order->orderItems->map(fn ($i) => (int) $i->prep_minutes ?: $default)->max();
+        $longest = $order->orderItems->map(fn ($i) => (int) $i->prep_minutes ?: (int) ($current["{$i->product_type}:{$i->product_id}"] ?? 0) ?: $default)->max();
 
         return max(1, (int) ($longest ?? $default));
     }
 
-    private static function remaining(Order $order, bool $ahead): int
+    /**
+     * Current prep minutes of the products behind items that have no snapshot: at most one query per product table, however many
+     * orders. @return array<string, int> "makanan:12" => minutes
+     *
+     * @param  Collection<int, Order>  $orders  with orderItems loaded
+     */
+    private static function currentPrep(Collection $orders): array
     {
-        $seconds = self::duration($order) * 60;
+        $legacy = $orders->flatMap->orderItems->filter(fn ($i) => ! $i->prep_minutes)->groupBy('product_type');
+        $prep = [];
+        foreach ([['makanan', Makanan::class], ['minuman', Minuman::class]] as [$type, $model]) {
+            $ids = $legacy->get($type, collect())->pluck('product_id')->unique();
+            if ($ids->isNotEmpty()) {
+                $model::whereKey($ids)->whereNotNull('prep_minutes')->pluck('prep_minutes', 'id')
+                    ->each(function ($minutes, $id) use (&$prep, $type) {
+                        $prep["$type:$id"] = (int) $minutes;
+                    });
+            }
+        }
+
+        return $prep;
+    }
+
+    private static function remaining(Order $order, bool $ahead, array $current): int
+    {
+        $seconds = self::duration($order, $current) * 60;
         if ($order->status !== Order::STATUS_PROCESSING) {
             return $seconds;
         }
@@ -74,19 +100,20 @@ class QueueEta
             return [];
         }
 
-        $queue = Order::with('orderItems:id,order_id,prep_minutes')
+        $queue = Order::with('orderItems:id,order_id,product_type,product_id,prep_minutes')
             ->whereIn('tenant_id', $targets->pluck('tenant_id')->unique())
             ->queueing() // Tertunda orders (pending since before today) hold nobody up
             ->whereIn('status', ['pending', Order::STATUS_PROCESSING])
             ->get(['id', 'tenant_id', 'status', 'created_at', 'processing_at', 'updated_at'])
             ->groupBy('tenant_id');
+        $current = self::currentPrep($queue->flatten(1));
 
         $etas = [];
         foreach ($targets as $order) {
             $tenantQueue = $queue->get($order->tenant_id, collect());
             $ahead = $tenantQueue->filter(fn (Order $o) => $o->id !== $order->id && self::arrivedBefore($o, $order));
             $own = $tenantQueue->firstWhere('id', $order->id) ?? $order;
-            $seconds = $ahead->sum(fn (Order $o) => self::remaining($o, true)) + self::remaining($own, false);
+            $seconds = $ahead->sum(fn (Order $o) => self::remaining($o, true, $current)) + self::remaining($own, false, $current);
             $etas[$order->id] = min($seconds, self::CAP);
             $order->setAttribute('eta_seconds', $etas[$order->id]);
         }
