@@ -43,9 +43,9 @@
                             <span class="px-3 py-1 text-xs font-bold rounded-full bg-sage-mist text-deep-forest">Menunggu</span>
                         @elseif ($order->status === 'diproses')
                             <span class="px-3 py-1 text-xs font-bold rounded-full bg-amber-200 text-coffee-bean">Diproses</span>
+                            @if ($order->eta_minutes !== null)<span class="text-xs font-semibold text-warm-gray num" data-eta>{{ \App\Support\QueueEta::short($order->eta_minutes) }}</span>@endif
                         @elseif ($order->status === 'selesai')
                             <span class="px-3 py-1 text-xs font-bold rounded-full bg-emerald-50 text-emerald-900 ring-1 ring-emerald-200">Siap diambil</span>
-                            @if ($order->auto_complete_at)<span class="text-xs text-warm-gray">Otomatis selesai {{ $order->auto_complete_at->format('H:i') }}</span>@endif
                         @endif
                     </div>
                 </div>

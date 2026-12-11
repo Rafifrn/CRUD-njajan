@@ -229,7 +229,7 @@ function builder($kasir)
 
 function fillBasics($c, string $name = 'Milk Tea')
 {
-    return $c->set('category', 'minuman')->set('name', $name)->set('price', '15000')->set('calories', '450');
+    return $c->set('category', 'minuman')->set('name', $name)->set('price', '15000')->set('calories', '450')->set('prepMinutes', '10');
 }
 
 function teaGroups(): array
@@ -263,12 +263,12 @@ test('kalori wajib 0..5000 (form dan tambah cepat)', function () {
     $kasir = makeKasir(makeTenant());
 
     foreach (['', 'abc', '-1', '5001', '12.5'] as $bad) {
-        fillBasics(builder($kasir)->call('create'))->set('calories', $bad)->call('save')->assertHasErrors('calories');
+        fillBasics(builder($kasir)->call('create'))->set('calories', $bad)->set('prepMinutes', '10')->call('save')->assertHasErrors('calories');
     }
-    fillBasics(builder($kasir)->call('create'))->set('calories', '0')->call('save')->assertHasNoErrors();
+    fillBasics(builder($kasir)->call('create'))->set('calories', '0')->set('prepMinutes', '10')->call('save')->assertHasNoErrors();
 
-    builder($kasir)->set('qaName', 'Es Jeruk')->set('qaPrice', '7000')->set('qaCalories', '')->call('quickAdd')->assertHasErrors('qaCalories');
-    builder($kasir)->set('qaName', 'Es Jeruk')->set('qaPrice', '7000')->set('qaCalories', '120')->call('quickAdd')->assertHasNoErrors();
+    builder($kasir)->set('qaName', 'Es Jeruk')->set('qaPrice', '7000')->set('qaCalories', '')->set('qaPrepMinutes', '10')->call('quickAdd')->assertHasErrors('qaCalories');
+    builder($kasir)->set('qaName', 'Es Jeruk')->set('qaPrice', '7000')->set('qaCalories', '120')->set('qaPrepMinutes', '10')->call('quickAdd')->assertHasNoErrors();
     expect(Minuman::where('name', 'Es Jeruk')->first())->toBeNull(); // category default is makanan
     expect(Makanan::where('name', 'Es Jeruk')->first()->calories)->toBe(120);
 });
@@ -376,7 +376,7 @@ test('menu lama tanpa kalori: form kosong dan wajib diisi sebelum simpan', funct
     $c = builder(makeKasir($tenant))->call('edit', 'makanan', $legacy->id);
     expect($c->get('calories'))->toBe('');
     $c->call('save')->assertHasErrors('calories');
-    $c->set('calories', '320')->call('save')->assertHasNoErrors();
+    $c->set('calories', '320')->set('prepMinutes', '10')->call('save')->assertHasNoErrors();
     expect($legacy->fresh()->calories)->toBe(320);
 });
 

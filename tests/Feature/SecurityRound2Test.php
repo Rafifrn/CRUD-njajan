@@ -312,7 +312,7 @@ test('OK builder: editId/editType tampering to another tenant product is refused
     $threw = false;
     try {
         $c->call('edit', 'minuman', $victimP->id);
-        $c->set('name', 'Hijack')->set('price', '100')->set('calories', '1')->set('groups', [])->call('save');
+        $c->set('name', 'Hijack')->set('price', '100')->set('calories', '1')->set('prepMinutes', '10')->set('groups', [])->call('save');
     } catch (Throwable $e) {
         $threw = true;
     }

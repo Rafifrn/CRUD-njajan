@@ -21,7 +21,7 @@
         </header>
         <div class="px-6 py-5">
             @include('user.partials.order-steps', ['status' => $order->status])
-            @if ($order->auto_complete_at)<p class="-mt-1 mb-4 text-xs text-warm-gray" data-auto-complete>Otomatis selesai pukul {{ $order->auto_complete_at->format('H:i') }}</p>@endif
+            @if ($order->eta_minutes !== null)<p class="-mt-1 mb-4 flex items-center gap-1.5 text-sm text-warm-gray num" data-eta><x-icon name="clock" class="size-4 shrink-0" />{{ \App\Support\QueueEta::label($order->eta_minutes) }}</p>@endif
             <ul class="divide-y divide-warm-sand/50 text-sm">
                 @foreach ($order->orderItems as $item)
                     <li class="flex justify-between py-2.5"><span class="font-medium">{{ $item->qty }}× {{ $item->name }}@if ($item->options_label)<span class="block text-xs text-warm-gray font-normal" data-item-options>{{ $item->options_label }}</span>@endif</span><span class="font-bold">Rp{{ number_format($item->subtotal, 0, ',', '.') }}</span></li>

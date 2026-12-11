@@ -79,6 +79,7 @@ function makeMakanan(?Tenant $tenant, array $attrs = []): Makanan
         'tenant_id' => $tenant?->id,
         'is_available' => true,
         'category' => 'makanan',
+        'prep_minutes' => 10,
     ]);
 }
 
@@ -90,5 +91,6 @@ function makeMinuman(?Tenant $tenant, array $attrs = []): Minuman
         'price' => 5000,
         'tenant_id' => $tenant?->id,
         'is_available' => true,
+        'prep_minutes' => 10,
     ]);
 }

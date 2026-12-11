@@ -41,7 +41,7 @@ test('status: hanya pesanan hari ini milik sendiri, field di-whitelist, tanpa PI
     expect($res->headers->get('Cache-Control'))->toContain('no-store');
     $rows = $res->json('orders');
     expect($rows)->toHaveCount(1);
-    expect(array_keys($rows[0]))->toEqualCanonicalizing(['id', 'kode', 'status', 'queue_number', 'tenant', 'auto_complete_at', 'updated_at']);
+    expect(array_keys($rows[0]))->toEqualCanonicalizing(['id', 'kode', 'status', 'queue_number', 'tenant', 'eta', 'updated_at']);
     expect($rows[0])->toMatchArray(['id' => $mine->id, 'kode' => $mine->kode, 'status' => 'diproses', 'tenant' => $tenant->name, 'queue_number' => $mine->queue_number]);
     expect($res->getContent())->not->toContain($other->name)->not->toContain($me->phone)->not->toContain('ORD-LAMA');
 });

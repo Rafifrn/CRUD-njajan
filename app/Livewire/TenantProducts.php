@@ -65,6 +65,8 @@ class TenantProducts extends Component
 
     public string $calories = '';
 
+    public string $prepMinutes = '';
+
     /**
      * Option-group builder state. Client-editable, so every id in here is re-checked against the product's
      * own rows on save (syncGroups) and every field is re-validated.
@@ -86,6 +88,8 @@ class TenantProducts extends Component
 
     public string $qaCalories = '';
 
+    public string $qaPrepMinutes = '';
+
     #[Computed]
     public function tenant()
     {
@@ -93,6 +97,8 @@ class TenantProducts extends Component
     }
 
     private const CALORIES_RULE = 'required|integer|min:0|max:5000';
+
+    private const PREP_RULE = 'required|integer|min:1|max:120';
 
     protected function rules(): array
     {
@@ -107,6 +113,7 @@ class TenantProducts extends Component
             'description' => 'nullable|string|max:500',
             'isAvailable' => 'boolean',
             'calories' => self::CALORIES_RULE,
+            'prepMinutes' => self::PREP_RULE,
             'groups' => 'array|max:'.ProductOptionGroup::MAX_GROUPS,
             'groups.*.name' => ['required', 'string', 'max:40', $this->uniqueLabel('Grup')],
             'groups.*.selection' => 'required|in:single,multiple',
@@ -149,6 +156,14 @@ class TenantProducts extends Component
             'groups.*.options.*.delta.max' => 'Tambahan harga maksimal Rp1.000.000.',
             'image.uploaded' => 'Foto gagal diunggah. Periksa koneksi lalu coba lagi.',
         ];
+        foreach (['prepMinutes', 'qaPrepMinutes'] as $k) {
+            $messages += [
+                "$k.required" => 'Estimasi waktu siap wajib diisi, contoh 10 (menit).',
+                "$k.integer" => 'Estimasi waktu harus angka bulat menit, contoh 10.',
+                "$k.min" => 'Estimasi waktu minimal 1 menit.',
+                "$k.max" => 'Estimasi waktu maksimal 120 menit.',
+            ];
+        }
         $messages += [
             'qaCalories.required' => 'Kalori wajib diisi (boleh 0).',
             'qaCalories.integer' => 'Kalori harus angka bulat.',
@@ -327,6 +342,7 @@ class TenantProducts extends Component
         $this->existingImage = (string) $p->image;
         $this->isAvailable = (bool) $p->is_available;
         $this->calories = (string) $p->calories; // legacy NULL -> empty: the tenant must fill it before saving
+        $this->prepMinutes = (string) $p->prep_minutes; // legacy NULL -> empty, same
         $this->groups = $p->optionGroups()->with('options')->get()->map(fn ($g) => [
             'id' => $g->id, 'k' => 'g'.$g->id, 'name' => $g->name, 'selection' => $g->selection, 'required' => $g->is_required,
             'options' => $g->options->map(fn ($o) => ['id' => $o->id, 'k' => 'o'.$o->id, 'name' => $o->name, 'delta' => (string) $o->price_delta])->all(),
@@ -347,6 +363,7 @@ class TenantProducts extends Component
         $this->name = self::cleanName($this->name);
         $this->price = self::cleanPrice($this->price);
         $this->calories = trim($this->calories);
+        $this->prepMinutes = trim($this->prepMinutes);
         if ($this->groupsInvalid) {
             $this->addError('groups', 'Terlalu banyak grup/opsi. Maksimal '.ProductOptionGroup::MAX_GROUPS.' grup dan '.ProductOptionGroup::MAX_OPTIONS.' opsi per grup.');
             $this->dispatch('form-invalid');
@@ -369,6 +386,7 @@ class TenantProducts extends Component
             'description' => $this->description !== '' ? $this->description : null,
             'price' => (int) $this->price,
             'calories' => (int) $this->calories,
+            'prep_minutes' => (int) $this->prepMinutes,
             'is_available' => $this->isAvailable,
         ];
         if ($type === 'makanan') {
@@ -403,16 +421,17 @@ class TenantProducts extends Component
         $this->qaName = self::cleanName($this->qaName);
         $this->qaPrice = self::cleanPrice($this->qaPrice);
         $this->qaCalories = trim($this->qaCalories);
-        $this->validate($this->productRules('qaName', 'qaPrice', 'qaCategory', array_keys(self::CATEGORIES), null, null) + ['qaCalories' => self::CALORIES_RULE]);
+        $this->qaPrepMinutes = trim($this->qaPrepMinutes);
+        $this->validate($this->productRules('qaName', 'qaPrice', 'qaCategory', array_keys(self::CATEGORIES), null, null) + ['qaCalories' => self::CALORIES_RULE, 'qaPrepMinutes' => self::PREP_RULE]);
 
         $type = $this->qaCategory === 'minuman' ? 'minuman' : 'makanan';
         $product = $this->newProduct($type, $this->qaName);
-        $product->fill(['name' => $this->qaName, 'price' => (int) $this->qaPrice, 'calories' => (int) $this->qaCalories, 'is_available' => true]
+        $product->fill(['name' => $this->qaName, 'price' => (int) $this->qaPrice, 'calories' => (int) $this->qaCalories, 'prep_minutes' => (int) $this->qaPrepMinutes, 'is_available' => true]
             + ($type === 'makanan' ? ['category' => $this->qaCategory] : []))->save();
 
         $this->dispatch('toast', message: "{$this->qaName} ditambahkan. Tambah foto lewat Ubah.");
         $this->dispatch('quick-added');
-        $this->reset('qaName', 'qaPrice', 'qaCalories');
+        $this->reset('qaName', 'qaPrice', 'qaCalories', 'qaPrepMinutes');
     }
 
     private function newProduct(string $type, string $name): Model
@@ -615,7 +634,7 @@ class TenantProducts extends Component
 
     public function resetForm(): void
     {
-        $this->reset(['showForm', 'editId', 'editType', 'category', 'name', 'description', 'price', 'image', 'existingImage', 'removeImage', 'isAvailable', 'calories', 'groups', 'groupsInvalid']);
+        $this->reset(['showForm', 'editId', 'editType', 'category', 'name', 'description', 'price', 'image', 'existingImage', 'removeImage', 'isAvailable', 'calories', 'prepMinutes', 'groups', 'groupsInvalid']);
         $this->resetValidation();
     }
 
@@ -635,7 +654,7 @@ class TenantProducts extends Component
             'key' => $type.'-'.$p->id, 'type' => $type, 'id' => $p->id, 'name' => $p->name,
             'category' => $type === 'minuman' ? 'minuman' : $p->category,
             'price' => (int) $p->price, 'available' => (bool) $p->is_available, 'img' => $url($p->image),
-            'calories' => $p->calories, 'groups' => $groupCounts[$type][$p->id] ?? 0,
+            'calories' => $p->calories, 'prep' => $p->prep_minutes, 'groups' => $groupCounts[$type][$p->id] ?? 0,
         ];
 
         // shortcut: a tenant menu is tens of items, so filter/count in PHP; move to SQL if menus reach thousands

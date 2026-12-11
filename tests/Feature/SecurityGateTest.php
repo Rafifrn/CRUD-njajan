@@ -216,7 +216,7 @@ test('upload: SVG, PHP/HTML disguised as .jpg, and polyglot JPEG+PHP are rejecte
     // Either way SquareImage::store() (GD decode) is the hard gate: nothing non-image is ever stored.
     foreach (['svg' => $svg, 'php' => $php, 'html' => $html] as $k => $file) {
         Livewire::actingAs($kasir)->test(TenantProducts::class)->call('create')
-            ->set('name', "Bad {$k}")->set('price', '1000')->set('calories', '300')->set('category', 'makanan')->set('image', $file)
+            ->set('name', "Bad {$k}")->set('price', '1000')->set('calories', '300')->set('prepMinutes', '10')->set('category', 'makanan')->set('image', $file)
             ->call('save');
         // svg: rejected on selection (image dropped, item saved without photo); php/html: save fails on GD decode
         expect(Makanan::where('name', "Bad {$k}")->whereNotNull('image')->exists())->toBeFalse();
@@ -230,7 +230,7 @@ test('upload: SVG, PHP/HTML disguised as .jpg, and polyglot JPEG+PHP are rejecte
     $jpeg = ob_get_clean().'<?php echo "PWN"; ?>';
     $poly = UploadedFile::fake()->createWithContent('poly.jpg', $jpeg);
     Livewire::actingAs($kasir)->test(TenantProducts::class)->call('create')
-        ->set('name', 'Poly')->set('price', '1000')->set('calories', '300')->set('category', 'makanan')->set('image', $poly)
+        ->set('name', 'Poly')->set('price', '1000')->set('calories', '300')->set('prepMinutes', '10')->set('category', 'makanan')->set('image', $poly)
         ->call('save')->assertHasNoErrors();
 
     $path = Makanan::where('name', 'Poly')->value('image');

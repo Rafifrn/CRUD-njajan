@@ -180,17 +180,20 @@ test('empty /pesanan points to Riwayat', function () {
         ->assertSee(route('history'), false);
 });
 
-test('ready card says when it completes itself (WIB); other statuses carry no time', function () {
+test('the auto-complete time is never shown, but the behaviour stays (and the payload has no auto_complete_at)', function () {
     $u = makeUser();
-    $o = readyAgo($u, 10); // ready 11:50 -> 12:50
+    $o = readyAgo($u, 10);
 
-    $this->actingAs($u)->get('/pesanan')->assertSee('Otomatis selesai pukul 12:50');
-    $this->actingAs($u)->get('/home')->assertSee('Otomatis selesai pukul 12:50');
+    $this->actingAs($u)->get('/pesanan')->assertOk()->assertDontSee('Otomatis selesai')->assertDontSee('data-auto-complete', false);
+    $this->actingAs($u)->get('/home')->assertOk()->assertDontSee('Otomatis selesai')->assertDontSee('data-auto-complete', false);
     $row = collect($this->actingAs($u)->getJson('/pesanan/status')->json('orders'))->first();
-    expect($row['auto_complete_at'])->toBe(Carbon::parse('2026-12-10 12:50:00', 'Asia/Jakarta')->toIso8601String());
+    expect($row)->not->toHaveKey('auto_complete_at');
+    $kasir = makeKasir($o->tenant);
+    Livewire::actingAs($kasir)->test(TenantOrders::class)->assertDontSee('Otomatis selesai');
 
-    $o->changeStatus('diproses', null);
-    $this->actingAs($u)->get('/pesanan')->assertDontSee('Otomatis selesai pukul');
+    $this->travel(51)->minutes(); // ready 61 min ago: the command still completes it
+    $this->artisan('orders:complete-ready')->assertSuccessful();
+    expect($o->fresh()->status)->toBe('diambil');
 });
 
 test('today\'s cancelled orders stay on /pesanan', function () {

@@ -168,8 +168,8 @@ function paint(el, status, o) {
         bar.setAttribute('aria-valuetext', text);
         bar.firstElementChild.style.transform = `translateX(-${100 - value}%)`;
     }
-    const note = el.querySelector('[data-auto-complete]');
-    if (note && o?.auto_complete_at) note.textContent = `Otomatis selesai pukul ${new Date(o.auto_complete_at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Jakarta' })}`;
+    const eta = el.querySelector('[data-eta]'); // text is computed by the server (QueueEta); the card only shows it while diproses (CSS)
+    if (eta) eta.textContent = status === 'diproses' ? (o?.eta ?? '') : '';
     if (was !== status && status === 'selesai' && !reduced.matches) {
         el.animate([{ boxShadow: '0 0 0 0 rgb(4 120 87 / .35)' }, { boxShadow: '0 0 0 14px rgb(4 120 87 / 0)' }], { duration: 700, easing: 'ease-out' });
     }

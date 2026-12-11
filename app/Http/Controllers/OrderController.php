@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\UpdateOrderRequest;
 use App\Models\Order;
 use App\Support\MyOrders;
+use App\Support\QueueEta;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Auth;
 
@@ -21,6 +22,7 @@ class OrderController extends Controller
             ->notCompleted()
             ->orderBy('created_at', 'desc')
             ->get();
+        QueueEta::attach($orders);
 
         return view('user.pesanan', compact('orders'));
     }
