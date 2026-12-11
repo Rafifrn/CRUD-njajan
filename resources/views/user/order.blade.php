@@ -65,8 +65,12 @@
                 </div>
                 <div class="flex flex-1 flex-col p-3">
                     <h2 class="min-h-[2.5rem] font-sans text-[15px] font-bold leading-tight" style="font-family:var(--font-sans);letter-spacing:0"><button type="button" class="line-clamp-2 w-full text-left">{{ $p->name }}</button></h2>
-                    <p class="mt-0.5 truncate text-xs text-warm-gray">{{ $p->tenant->name ?? 'Tenant' }}</p>
-                    <div class="mt-2 flex items-baseline justify-between gap-2">
+                    @if (filled(trim((string) $p->description)))
+                        {{-- 1 line on the 2-column phone grid, 2 from md; #6f5d52 on white is 6.2:1 (AA) --}}
+                        <p class="mt-1 line-clamp-1 text-xs leading-snug text-warm-gray md:line-clamp-2" data-card-desc>{{ $p->description }}</p>
+                    @endif
+                    <p class="mt-1 truncate text-xs text-warm-gray">{{ $p->tenant->name ?? 'Tenant' }}</p>
+                    <div class="mt-auto flex items-baseline justify-between gap-2 pt-2"> {{-- mt-auto: prices and buttons line up across a row whatever the text above --}}
                         <span class="num font-bold">Rp{{ number_format($p->price, 0, ',', '.') }}</span>
                         <span class="opt-count hidden text-[11px] font-semibold text-mauve-bark" data-oc="{{ $row['type'] }}-{{ $p->id }}" aria-live="polite"></span>
                     </div>
