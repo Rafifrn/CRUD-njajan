@@ -451,7 +451,7 @@ class TenantProducts extends Component
         return ['id' => null, 'k' => Str::random(8), 'name' => '', 'delta' => '0'];
     }
 
-    /** Quick-start chips pass a name ("Ukuran", "Topping/Add on", …); a blank group starts with one empty option row. */
+    /** Quick-start chips pass a name ("Ukuran", "Topping", …); a blank group starts with one empty option row. */
     public function addGroup(string $name = ''): void
     {
         if (count($this->groups) >= ProductOptionGroup::MAX_GROUPS) {
