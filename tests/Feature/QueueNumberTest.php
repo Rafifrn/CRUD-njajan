@@ -169,10 +169,12 @@ test('penomoran terjadi di dalam transaksi setelah baris tenant dikunci (kunci t
     $p = makeMakanan($t);
     $log = [];
     DB::listen(function ($q) use (&$log) {
-        if (str_contains($q->sql, 'from "tenants"') && str_contains($q->sql, 'select')) {
+        // grammar-agnostic: sqlite quotes identifiers with "…", MySQL with `…`
+        $sql = str_replace(['"', '`'], '', strtolower($q->sql));
+        if (str_contains($sql, 'from tenants') && str_contains($sql, 'select')) {
             $log[] = ['tenant', DB::transactionLevel()];
         }
-        if (str_contains($q->sql, 'max("queue_number")')) {
+        if (str_contains($sql, 'max(queue_number)')) {
             $log[] = ['max', DB::transactionLevel()];
         }
     });
