@@ -12,3 +12,5 @@ Consequences:
 - Rolling the migration back sets the number of later duplicates of (tenant, day, number) to NULL so the old unique index can return; the oldest order of each group keeps its number.
 
 Alternatives considered: keep the daily reset and only show a shorter label (does not fix the "No. 47" problem); a counter row per tenant that resets when the queue is empty (same locking need, plus a second source of truth that must stay in step with the order statuses).
+
+Amendment (stale pending): "active" for numbering means `Order::queueing()`: `active()` without Tertunda orders (Menunggu, created before today in Asia/Jakarta). They have left the line, so they free their number: with only a Tertunda No. 2 left, the next order gets 1. If that order is then processed it can share a number with a newer order, the same accepted ambiguity as the admin re-activation gap above. A Diproses or Siap diambil order from yesterday is not Tertunda and keeps its number.
