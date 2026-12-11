@@ -35,7 +35,8 @@ class OrderController extends Controller
         // a poll must not use up the toast flashed by a checkout that is still redirecting
         session()->reflash();
 
-        return response()->json(['orders' => MyOrders::today(Auth::user())->map(fn ($o) => MyOrders::row($o))->values()])
+        // `now` = the server clock the deadlines were computed against, so a wrong phone clock cannot skew the countdown
+        return response()->json(['now' => QueueEta::nowMs(), 'orders' => MyOrders::today(Auth::user())->map(fn ($o) => MyOrders::row($o))->values()])
             ->header('Cache-Control', 'no-store');
     }
 

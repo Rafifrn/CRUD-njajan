@@ -3,6 +3,7 @@
 // (sessionStorage) and toasts only real changes, so reloads and page changes never repeat a toast.
 // Snapshots come from the server-rendered boot data, from order-live.js (on /pesanan) or from the poll below (elsewhere).
 import { leave } from './leave.js';
+import { setDeadline } from './eta-countdown.js';
 
 const EASE = 'cubic-bezier(.16, 1, .3, 1)'; // ease-out-expo
 const MAX_VISIBLE = 3;
@@ -168,8 +169,13 @@ function paint(el, status, o) {
         bar.setAttribute('aria-valuetext', text);
         bar.firstElementChild.style.transform = `translateX(-${100 - value}%)`;
     }
-    const eta = el.querySelector('[data-eta]'); // text is computed by the server (QueueEta); the card only shows it while diproses (CSS)
-    if (eta) eta.textContent = status === 'diproses' ? (o?.eta ?? '') : '';
+    const eta = el.querySelector('[data-eta]'); // the countdown: the server sends the deadline (QueueEta), the browser only counts down; shown while diproses
+    if (eta) setDeadline(eta, status === 'diproses' ? (o?.eta_deadline ?? null) : null, o?.now);
+    if (was !== status && status === 'diproses') { // the strip is a carousel: the card that now has a countdown moves to the front, in view
+        const li = el.closest('li');
+        const ul = li?.parentElement;
+        if (ul && ul.firstElementChild !== li) { ul.prepend(li); ul.scrollTo({ left: 0 }); }
+    }
     if (was !== status && status === 'selesai' && !reduced.matches) {
         el.animate([{ boxShadow: '0 0 0 0 rgb(4 120 87 / .35)' }, { boxShadow: '0 0 0 14px rgb(4 120 87 / 0)' }], { duration: 700, easing: 'ease-out' });
     }
@@ -196,13 +202,13 @@ function retire(orders) {
     }
 }
 
-function seen(orders) {
+function seen(orders, now) {
     retire(orders);
     const before = read();
     const after = {};
     for (const o of orders) {
         after[o.id] = o.status;
-        document.querySelectorAll(`[data-live-order="${Number(o.id)}"]`).forEach((el) => paint(el, o.status, o));
+        document.querySelectorAll(`[data-live-order="${Number(o.id)}"]`).forEach((el) => paint(el, o.status, { ...o, now }));
         const prev = before[o.id];
         const make = FOR_STATUS[o.status];
         // unknown id = first sight: seed silently; only forward moves are news
@@ -234,9 +240,9 @@ function poll(url) {
             // 401 = auth middleware answering an XHR, 419 = session expired, redirect = sent to /login: stop quietly
             if (res.status === 401 || res.status === 419 || res.type === 'opaqueredirect' || res.redirected) { stopped = true; return; }
             if (!res.ok) throw new Error(res.status);
-            const { orders } = await res.json();
+            const { orders, now } = await res.json();
             fails = 0;
-            seen(orders);
+            seen(orders, now);
             if (!orders.some((o) => WAITING.includes(o.status))) stopped = true; // nothing left to wait for
         } catch { fails++; } finally { busy = false; schedule(); } // 5xx / offline: back off, keep the view
     }
@@ -266,7 +272,7 @@ if (root) {
         toast(t);
     }
     write(store);
-    if (boot.orders) seen(boot.orders);
+    if (boot.orders) seen(boot.orders, boot.now);
     // on /pesanan order-live.js already polls that page and emits njajan:orders: one poll source
     if (boot.poll && !document.querySelector('main[data-live]')) poll(boot.poll);
 }

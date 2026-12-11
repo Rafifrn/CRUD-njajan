@@ -5,6 +5,7 @@
 // and the one screen-reader announcement (so nothing is announced twice).
 import { animate } from 'motion/mini';
 import { leave } from './leave.js';
+import { setDeadline } from './eta-countdown.js';
 
 const main = document.querySelector('main[data-live]');
 const INTERVAL = 8000;
@@ -13,6 +14,23 @@ const STEP = { pending: 0, diproses: 1, selesai: 2 };
 const ANIMATED = ['diproses', 'selesai'];
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const serverHtml = new WeakMap(); // card -> HTML as rendered by the server (animations add inline styles)
+
+// The countdown ticks inside the card, so its text and deadline differ on every poll: compare cards without them,
+// and hand the fresh deadline to the countdown that is already counting (it keeps its own if the two agree within 5 s).
+const COUNTDOWN = '[data-eta-deadline]';
+function plain(card) {
+    const copy = card.cloneNode(true);
+    copy.querySelectorAll(COUNTDOWN).forEach((el) => {
+        ['data-eta-deadline', 'data-eta-now', 'aria-label'].forEach((a) => el.removeAttribute(a));
+        el.querySelector('[data-eta-text]').textContent = '';
+    });
+    return copy.outerHTML;
+}
+function resync(current, next) {
+    const fresh = next.querySelector(COUNTDOWN);
+    const mine = current.querySelector(COUNTDOWN);
+    if (fresh && mine) setDeadline(mine, fresh.dataset.etaDeadline, fresh.dataset.etaNow);
+}
 
 const cardsIn = (root) => new Map([...root.querySelectorAll('[data-order-id]')].map((el) => [el.dataset.orderId, el]));
 
@@ -79,9 +97,9 @@ function apply(nextMain) {
     const sameCards = before.size > 0 && before.size === after.size && [...before.keys()].join() === [...after.keys()].join();
     if (sameCards) {
         for (const [id, next] of after) {
-            const html = next.outerHTML;
+            const html = plain(next);
             const current = before.get(id);
-            if (serverHtml.get(current) === html) continue;
+            if (serverHtml.get(current) === html) { resync(current, next); continue; }
             const fresh = document.importNode(next, true);
             current.replaceWith(fresh);
             serverHtml.set(fresh, html);
@@ -99,7 +117,7 @@ function apply(nextMain) {
 }
 
 function snapshot() {
-    for (const card of cardsIn(main).values()) serverHtml.set(card, card.outerHTML);
+    for (const card of cardsIn(main).values()) serverHtml.set(card, plain(card));
 }
 
 function expire() {
