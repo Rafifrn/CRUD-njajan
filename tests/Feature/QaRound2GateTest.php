@@ -62,6 +62,7 @@ test('QA queue: lewat 00:00 WIB nomor TIDAK reset (pesanan masih aktif), queue_d
     Carbon::setTestNow('2026-12-10 23:59:30');
     qa2Walkin($kasir, $line);
     qa2Checkout($line)->assertOk();
+    Order::all()->each->changeStatus('diproses', null); // started before midnight: a still-Menunggu order would be Tertunda after it
     Carbon::setTestNow('2026-12-11 00:00:00');
     qa2Checkout($line)->assertOk();
     qa2Walkin($kasir, $line);
@@ -81,6 +82,7 @@ test('QA queue: tenant B tidak ikut nomor tenant A, juga lewat tengah malam', fu
     $pb = makeMakanan($b);
     Carbon::setTestNow('2026-12-10 23:59:59');
     qa2Checkout([['product_type' => 'makanan', 'id' => $pa->id, 'qty' => 1], ['product_type' => 'makanan', 'id' => $pb->id, 'qty' => 1]])->assertOk();
+    Order::all()->each->changeStatus('diproses', null); // started before midnight: a still-Menunggu order would be Tertunda after it
     Carbon::setTestNow('2026-12-11 00:00:01');
     qa2Checkout([['product_type' => 'makanan', 'id' => $pb->id, 'qty' => 1]])->assertOk();
 

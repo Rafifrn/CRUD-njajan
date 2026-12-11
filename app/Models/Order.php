@@ -126,6 +126,44 @@ class Order extends Model
         $q->where(fn ($w) => $w->whereIn('status', ['pending', 'diproses'])->orWhere(fn ($x) => $x->ready()));
     }
 
+    /** Start of today in Asia/Jakarta, in the app timezone the created_at column is stored in. */
+    private static function todayStart(): Carbon
+    {
+        return now('Asia/Jakarta')->startOfDay()->setTimezone(config('app.timezone'));
+    }
+
+    /** "Tertunda": still pending but created before today (Asia/Jakarta); nobody started it, so it is no longer part of the line. */
+    public function scopeStale(Builder $q): void
+    {
+        $q->where('status', 'pending')->where('created_at', '<', self::todayStart());
+    }
+
+    /**
+     * The line a tenant is actually working: active() minus Tertunda orders. The ONE rule behind both the ETA ("who is ahead")
+     * and the queue number (QueueNumber::next); a Tertunda order that gets processed rejoins it.
+     */
+    public function scopeQueueing(Builder $q): void
+    {
+        // orWhereNull: SQL's NOT(NULL) would drop a legacy row without created_at, which isStale() treats as not stale
+        $q->active()->where(fn ($w) => $w->whereNot(fn ($s) => $s->stale())->orWhereNull('created_at'));
+    }
+
+    public function isStale(): bool
+    {
+        return $this->status === 'pending' && $this->created_at !== null && $this->created_at->lt(self::todayStart());
+    }
+
+    /** "Tertunda sejak kemarin" / "Tertunda sejak 8 Des"; null when the order is not Tertunda. */
+    public function getStaleLabelAttribute(): ?string
+    {
+        if (! $this->isStale()) {
+            return null;
+        }
+        $day = $this->created_at->copy()->setTimezone('Asia/Jakarta')->startOfDay();
+
+        return 'Tertunda sejak '.($day->equalTo(now('Asia/Jakarta')->subDay()->startOfDay()) ? 'kemarin' : $day->translatedFormat('j M'));
+    }
+
     /** Everything a customer still sees on Pesanan Saya / Beranda: active plus cancelled. */
     public function scopeNotCompleted(Builder $q): void
     {

@@ -41,6 +41,10 @@
                         @endif
                         @if ($order->status === 'pending')
                             <span class="px-3 py-1 text-xs font-bold rounded-full bg-sage-mist text-deep-forest">Menunggu</span>
+                            @if ($order->stale_label)
+                                {{-- Tertunda: not in the line any more (no countdown, number freed) but the tenant must follow it up --}}
+                                <span data-stale-pending class="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-bold rounded-full bg-amber-100 text-amber-900 ring-1 ring-amber-400"><x-icon name="alert" class="w-3.5 h-3.5 shrink-0" />{{ $order->stale_label }}</span>
+                            @endif
                         @elseif ($order->status === 'diproses')
                             <span class="px-3 py-1 text-xs font-bold rounded-full bg-amber-200 text-coffee-bean">Diproses</span>
                             @if ($order->eta_seconds !== null)<x-eta-countdown :seconds="$order->eta_seconds" class="text-sm" />@endif

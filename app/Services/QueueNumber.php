@@ -25,7 +25,7 @@ class QueueNumber
     public static function next(int $tenantId): array
     {
         // locking read: under MySQL REPEATABLE READ a plain MAX could use a stale snapshot
-        $max = Order::where('tenant_id', $tenantId)->active()->lockForUpdate()->max('queue_number');
+        $max = Order::where('tenant_id', $tenantId)->queueing()->lockForUpdate()->max('queue_number');
 
         return ['date' => now(self::TZ)->toDateString(), 'number' => (int) $max + 1];
     }
