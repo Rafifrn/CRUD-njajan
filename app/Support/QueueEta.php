@@ -8,7 +8,7 @@ use Illuminate\Support\Collection;
 /**
  * "Estimasi siap": minutes until an order that is being prepared (status diproses) is ready.
  *
- * Rule (see GLOSSARY.md "Estimasi siap" and docs/adr/0003): a tenant prepares one queue, in queue-number order.
+ * Rule (see GLOSSARY.md "Estimasi siap" and docs/adr/0002): a tenant prepares one queue, in queue-number order.
  * ETA(X) = remaining duration of every unfinished order ahead of X (same tenant, today, lower queue number, walk-ins included)
  *        + X's own remaining duration.
  * Remaining duration: pending = full duration; diproses = duration minus whole minutes since processing_at, never below 1.
