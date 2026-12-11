@@ -28,6 +28,7 @@ class Order extends Model
         'created_by',
         'queue_date',
         'queue_number',
+        'processing_at',
         'ready_at',
         'completed_at',
     ];
@@ -35,6 +36,8 @@ class Order extends Model
     public const SOURCE_ONLINE = 'online';
 
     public const SOURCE_WALK_IN = 'walk_in';
+
+    public const STATUS_PROCESSING = 'diproses';
 
     /** 'selesai' = ready for pickup (shown "Siap diambil"; the value predates auto-complete, so it was not renamed). */
     public const STATUS_READY = 'selesai';
@@ -58,13 +61,14 @@ class Order extends Model
     protected $casts = [
         'items' => 'array',
         'order_date' => 'datetime',
+        'processing_at' => 'datetime',
         'ready_at' => 'datetime',
         'completed_at' => 'datetime',
         'queue_date' => 'date:Y-m-d',
         'total' => 'decimal:2',
     ];
 
-    /** The one place ready_at / completed_at follow status, whichever path changed it (tenant, admin, kasir, command). */
+    /** The one place processing_at / ready_at / completed_at follow status, whichever path changed it (tenant, admin, kasir, command). */
     protected static function booted(): void
     {
         static::saving(function (Order $order) {
@@ -73,6 +77,12 @@ class Order extends Model
             }
             // an explicitly set value (tests, imports) wins over the automatic stamp
             $stamp = fn (string $column, $value) => $order->isDirty($column) || $order->setAttribute($column, $value);
+
+            if ($order->status === self::STATUS_PROCESSING) {
+                $stamp('processing_at', now());
+            } elseif ($order->status !== self::STATUS_READY && $order->status !== self::STATUS_PICKED_UP) {
+                $order->processing_at = null; // back to pending / cancelled: the ETA clock stops
+            } // ready / picked up keep processing_at (when cooking started)
 
             if ($order->status === self::STATUS_READY) {
                 $stamp('ready_at', now());

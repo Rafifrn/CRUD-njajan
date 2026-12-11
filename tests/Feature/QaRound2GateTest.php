@@ -273,7 +273,7 @@ test('QA options: delta maksimum 1.000.000 dihitung benar dan tersimpan (checkou
 test('QA options: delta di builder 0 dan 1.000.000 diterima, 1.000.001 ditolak', function () {
     $tenant = makeTenant();
     $mk = fn (string $delta) => Livewire::actingAs(makeKasir($tenant))->test(TenantProducts::class)->call('create')
-        ->set('category', 'minuman')->set('name', 'Es '.Str::random(5))->set('price', '5000')->set('calories', '10')
+        ->set('category', 'minuman')->set('name', 'Es '.Str::random(5))->set('price', '5000')->set('calories', '10')->set('prepMinutes', '10')
         ->set('groups', [['id' => null, 'k' => 'a', 'name' => 'X', 'selection' => 'single', 'required' => false, 'options' => [['id' => null, 'k' => 'a1', 'name' => 'Y', 'delta' => $delta]]]])
         ->call('save');
     $mk('0')->assertHasNoErrors();
@@ -285,7 +285,7 @@ test('QA options: delta di builder 0 dan 1.000.000 diterima, 1.000.001 ditolak',
 test('QA calories: batas 0 dan 5000 diterima (0 tersimpan sebagai 0, bukan null), -1 / 5001 / kosong / desimal ditolak', function () {
     $tenant = makeTenant();
     $try = fn (string $kcal) => Livewire::actingAs(makeKasir($tenant))->test(TenantProducts::class)->call('create')
-        ->set('category', 'makanan')->set('name', 'Menu '.Str::random(6))->set('price', '5000')->set('calories', $kcal)->call('save');
+        ->set('category', 'makanan')->set('name', 'Menu '.Str::random(6))->set('price', '5000')->set('calories', $kcal)->set('prepMinutes', '10')->call('save');
 
     $try('0')->assertHasNoErrors();
     $try('5000')->assertHasNoErrors();

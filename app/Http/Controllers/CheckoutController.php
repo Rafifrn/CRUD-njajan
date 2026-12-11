@@ -150,6 +150,7 @@ class CheckoutController extends Controller
                         'name' => $i['product']->name,
                         'price' => $i['unit_price'],
                         'unit_price' => $i['unit_price'],
+                        'prep_minutes' => $i['product']->effectivePrepMinutes(),
                         'options' => $i['options'],
                         'qty' => $i['qty'],
                         'subtotal' => $i['subtotal'],

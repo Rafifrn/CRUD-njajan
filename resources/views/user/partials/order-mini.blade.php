@@ -38,8 +38,8 @@
             <span class="group-data-[status=diproses]/o:font-bold group-data-[status=diproses]/o:text-coffee-bean">Diproses</span>
             <span class="inline-flex items-center gap-1 group-data-[status=selesai]/o:font-bold group-data-[status=selesai]/o:text-emerald-800"><x-icon name="check" class="hidden size-3.5 group-data-[status=selesai]/o:block" />Siap</span>
         </div>
-        {{-- shown only while ready (CSS on data-status); toaster.js fills the time when a poll flips the card to ready --}}
-        <p class="mt-2 hidden text-xs text-warm-gray group-data-[status=selesai]/o:block" data-auto-complete>{{ $order->auto_complete_at ? 'Otomatis selesai pukul '.$order->auto_complete_at->format('H:i') : '' }}</p>
+        {{-- ETA: shown only while diproses (CSS on data-status); the text comes from the server on every poll (toaster.js paint), never computed in the browser --}}
+        <p class="mt-2 hidden text-xs text-warm-gray num empty:!hidden group-data-[status=diproses]/o:block" data-eta>{{ \App\Support\QueueEta::label($order->eta_minutes ?? null) }}</p>
     </div>
     @endif
     <p class="hidden text-sm font-semibold text-red-800 group-data-[status=dibatalkan]/o:block">Dibatalkan</p>

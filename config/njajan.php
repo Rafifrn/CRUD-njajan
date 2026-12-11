@@ -19,4 +19,9 @@ return [
      * Applied by the orders:complete-ready scheduler command AND at read time (Order::active()/completed()).
      */
     'auto_complete_minutes' => (int) env('NJAJAN_AUTO_COMPLETE_MINUTES', 60),
+
+    /*
+     * Prep time (minutes) assumed for a product whose tenant has not entered "Estimasi waktu siap" yet (legacy menu rows).
+     */
+    'default_prep_minutes' => (int) env('NJAJAN_DEFAULT_PREP_MINUTES', 10),
 ];

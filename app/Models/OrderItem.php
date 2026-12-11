@@ -19,6 +19,7 @@ class OrderItem extends Model
         'subtotal',
         'options',
         'unit_price',
+        'prep_minutes',
     ];
 
     protected $casts = ['options' => 'array'];

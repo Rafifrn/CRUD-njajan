@@ -128,6 +128,7 @@ class WalkInOrderService
                         'name' => $l['product']->name,
                         'price' => $l['price'],
                         'unit_price' => $l['price'],
+                        'prep_minutes' => $l['product']->effectivePrepMinutes(),
                         'options' => $l['options'],
                         'qty' => $l['qty'],
                         'subtotal' => $l['subtotal'],

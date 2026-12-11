@@ -4,6 +4,7 @@ namespace App\Livewire;
 
 use App\Livewire\Concerns\AuthorizesTenant;
 use App\Models\Order;
+use App\Support\QueueEta;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
@@ -41,7 +42,8 @@ class TenantOrders extends Component
             ->active() // includes ready orders until they auto-complete
             ->orderBy('queue_number')
             ->orderBy('order_date')
-            ->get();
+            ->get()
+            ->tap(fn ($orders) => QueueEta::attach($orders));
     }
 
     #[Computed]

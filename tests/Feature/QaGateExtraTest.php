@@ -344,7 +344,7 @@ test('QA: harga dengan titik desimal "10.5" ditolak, tidak diam-diam jadi Rp105'
     [, $kasir] = qaSetup();
 
     Livewire::actingAs($kasir)->test(TenantProducts::class)
-        ->set('qaName', 'Kerupuk')->set('qaPrice', $price)->set('qaCalories', '300')->set('qaCategory', 'jajanan')
+        ->set('qaName', 'Kerupuk')->set('qaPrice', $price)->set('qaCalories', '300')->set('qaPrepMinutes', '10')->set('qaCategory', 'jajanan')
         ->call('quickAdd')
         ->assertHasErrors('qaPrice');
 
@@ -355,7 +355,7 @@ test('QA: harga format Indonesia (ribuan pakai titik) diterima sebagai Rupiah bu
     [, $kasir] = qaSetup();
 
     Livewire::actingAs($kasir)->test(TenantProducts::class)
-        ->set('qaName', 'Kerupuk')->set('qaPrice', $price)->set('qaCalories', '300')->set('qaCategory', 'jajanan')
+        ->set('qaName', 'Kerupuk')->set('qaPrice', $price)->set('qaCalories', '300')->set('qaPrepMinutes', '10')->set('qaCategory', 'jajanan')
         ->call('quickAdd')
         ->assertHasNoErrors();
 
@@ -373,7 +373,7 @@ test('QA: harga desimal di form Ubah juga ditolak (save)', function () {
     [, $kasir, $nasi] = qaSetup();
 
     Livewire::actingAs($kasir)->test(TenantProducts::class)
-        ->call('edit', 'makanan', $nasi->id)->set('price', '10.5')->set('calories', '300')->call('save')
+        ->call('edit', 'makanan', $nasi->id)->set('price', '10.5')->set('calories', '300')->set('prepMinutes', '10')->call('save')
         ->assertHasErrors('price');
 
     expect((int) $nasi->fresh()->price)->toBe(15000);

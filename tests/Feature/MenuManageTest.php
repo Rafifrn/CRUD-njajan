@@ -27,7 +27,7 @@ test('tenant menambah menu dengan foto dan kategori jajanan, langsung tampil di 
         ->call('create')
         ->set('category', 'jajanan')
         ->set('name', '  Cilok Bumbu  ')
-        ->set('price', '8.000')->set('calories', '300')
+        ->set('price', '8.000')->set('calories', '300')->set('prepMinutes', '10')
         ->set('image', UploadedFile::fake()->image('cilok.jpg', 400, 300))
         ->call('save')
         ->assertHasNoErrors()
@@ -46,7 +46,7 @@ test('kategori Minuman disimpan di tabel minumen', function () {
     $tenant = makeTenant();
 
     menuPage(makeKasir($tenant))->call('create')
-        ->set('category', 'minuman')->set('name', 'Es Jeruk')->set('price', '7000')->set('calories', '300')
+        ->set('category', 'minuman')->set('name', 'Es Jeruk')->set('price', '7000')->set('calories', '300')->set('prepMinutes', '10')
         ->call('save')->assertHasNoErrors();
 
     expect(Minuman::where('tenant_id', $tenant->id)->where('name', 'Es Jeruk')->exists())->toBeTrue()
@@ -59,7 +59,7 @@ test('nama wajib dan unik per tenant (tanpa beda huruf besar/spasi, lintas kateg
     makeMakanan(makeTenant(), ['name' => 'Es Teh']);
 
     menuPage(makeKasir($tenant))->call('create')
-        ->set('name', '')->set('price', '5000')->set('calories', '300')->call('save')
+        ->set('name', '')->set('price', '5000')->set('calories', '300')->set('prepMinutes', '10')->call('save')
         ->assertHasErrors(['name' => 'required'])
         ->assertDispatched('form-invalid')
         ->set('category', 'minuman')->set('name', '  nasi GORENG ')->call('save')
@@ -68,7 +68,7 @@ test('nama wajib dan unik per tenant (tanpa beda huruf besar/spasi, lintas kateg
 
     // same name at another tenant is fine
     menuPage(makeKasir($tenant))->call('create')
-        ->set('category', 'minuman')->set('name', 'Es Teh')->set('price', '5000')->set('calories', '300')
+        ->set('category', 'minuman')->set('name', 'Es Teh')->set('price', '5000')->set('calories', '300')->set('prepMinutes', '10')
         ->call('save')->assertHasNoErrors();
 });
 
@@ -77,7 +77,7 @@ test('mengubah menu tanpa ganti nama tidak bentrok dengan dirinya sendiri', func
     $nasi = makeMakanan($tenant, ['name' => 'Nasi Goreng', 'price' => 15000]);
 
     menuPage(makeKasir($tenant))->call('edit', 'makanan', $nasi->id)
-        ->set('price', '17000')->set('calories', '300')->call('save')->assertHasNoErrors();
+        ->set('price', '17000')->set('calories', '300')->set('prepMinutes', '10')->call('save')->assertHasNoErrors();
 
     expect((int) $nasi->fresh()->price)->toBe(17000);
 });
@@ -87,12 +87,12 @@ test('menu yang dihapus tidak menghalangi nama yang sama', function () {
     makeMakanan($tenant, ['name' => 'Sate Ayam'])->delete();
 
     menuPage(makeKasir($tenant))->call('create')
-        ->set('name', 'Sate Ayam')->set('price', '20000')->set('calories', '300')->call('save')->assertHasNoErrors();
+        ->set('name', 'Sate Ayam')->set('price', '20000')->set('calories', '300')->set('prepMinutes', '10')->call('save')->assertHasNoErrors();
 });
 
 test('harga harus bilangan bulat Rp100 sampai Rp10.000.000', function (string $price, bool $ok) {
     $page = menuPage(makeKasir())->call('create')
-        ->set('name', 'Menu Uji')->set('price', $price)->set('calories', '300')->call('save');
+        ->set('name', 'Menu Uji')->set('price', $price)->set('calories', '300')->set('prepMinutes', '10')->call('save');
 
     $ok ? $page->assertHasNoErrors() : $page->assertHasErrors('price');
 })->with([
@@ -188,7 +188,7 @@ test('menyimpan dengan editId milik tenant lain ditolak', function () {
     $own = makeMakanan($kasirB->tenant, ['name' => 'Punya B']);
 
     expect(fn () => menuPage($kasirB)->call('edit', 'makanan', $own->id)
-        ->set('editId', $nasi->id)->set('price', '100')->set('calories', '300')->call('save'))
+        ->set('editId', $nasi->id)->set('price', '100')->set('calories', '300')->set('prepMinutes', '10')->call('save'))
         ->toThrow(Exception::class);
 
     expect((int) $nasi->fresh()->price)->toBe(15000);
@@ -203,7 +203,7 @@ test('tenant nonaktif tidak bisa menyimpan menu', function () {
     $tenant = makeTenant(false);
 
     menuPage(makeKasir($tenant))->call('create')
-        ->set('name', 'Menu Baru')->set('price', '5000')->set('calories', '300')->call('save')
+        ->set('name', 'Menu Baru')->set('price', '5000')->set('calories', '300')->set('prepMinutes', '10')->call('save')
         ->assertDispatched('toast');
 
     expect(Makanan::count())->toBe(0);
@@ -213,7 +213,7 @@ test('tambah cepat: nama + harga + kategori', function () {
     $tenant = makeTenant();
 
     menuPage(makeKasir($tenant))
-        ->set('qaName', 'Pisang Goreng')->set('qaPrice', '6000')->set('qaCalories', '300')->set('qaCategory', 'jajanan')
+        ->set('qaName', 'Pisang Goreng')->set('qaPrice', '6000')->set('qaCalories', '300')->set('qaPrepMinutes', '10')->set('qaCategory', 'jajanan')
         ->call('quickAdd')
         ->assertHasNoErrors()
         ->assertSet('qaName', '')
@@ -222,7 +222,7 @@ test('tambah cepat: nama + harga + kategori', function () {
     expect(Makanan::where('tenant_id', $tenant->id)->where('category', 'jajanan')->count())->toBe(1);
 
     menuPage(makeKasir($tenant))
-        ->set('qaName', 'pisang goreng')->set('qaPrice', '50')->set('qaCalories', '300')->call('quickAdd')
+        ->set('qaName', 'pisang goreng')->set('qaPrice', '50')->set('qaCalories', '300')->set('qaPrepMinutes', '10')->call('quickAdd')
         ->assertHasErrors(['qaName', 'qaPrice']);
 });
 

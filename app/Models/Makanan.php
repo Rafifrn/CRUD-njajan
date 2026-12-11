@@ -14,7 +14,7 @@ class Makanan extends Model
 
     protected $table = 'makanans';
 
-    protected $fillable = ['name', 'slug', 'description', 'image', 'category', 'price', 'region', 'tenant_id', 'is_available', 'calories'];
+    protected $fillable = ['name', 'slug', 'description', 'image', 'category', 'price', 'region', 'tenant_id', 'is_available', 'calories', 'prep_minutes'];
 
     public static function optionType(): string
     {
@@ -23,6 +23,7 @@ class Makanan extends Model
 
     protected $casts = [
         'calories' => 'integer',
+        'prep_minutes' => 'integer',
         'is_available' => 'boolean',
         'price' => 'decimal:2',
     ];

@@ -7,3 +7,5 @@
 **Pesanan aktif** — an order that is Menunggu, Diproses or Siap diambil (not yet Selesai, not cancelled).
 
 **Riwayat** — the customer's list of every order they ever placed, whatever its status.
+
+**Estimasi siap** — the minutes a customer should expect to wait until an order in Diproses is Siap diambil: the tenant's queue ahead plus the order's own remaining prep time (see docs/adr/0002). Shown only while Diproses.

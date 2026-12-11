@@ -29,6 +29,7 @@ class MyOrders
                 ->latest('id')
                 ->limit(50)
                 ->get());
+            QueueEta::attach($cache->get($key)); // one query for all of the user's diproses orders
         }
 
         return $cache->get($key);
@@ -79,7 +80,7 @@ class MyOrders
             'status' => $o->status,
             'queue_number' => $o->queue_number,
             'tenant' => $o->tenant?->name ?? 'Toko',
-            'auto_complete_at' => $o->auto_complete_at?->toIso8601String(),
+            'eta' => QueueEta::label($o->eta_minutes ?? null),
             'updated_at' => $o->updated_at?->toIso8601String(),
         ];
     }
