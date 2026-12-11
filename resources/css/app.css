@@ -190,7 +190,10 @@
     flex-direction: column;
 }
 .sheet[open] { display: flex; }
-.sheet::backdrop { background: rgb(40 26 21 / .5); }
+.sheet { touch-action: manipulation; } /* no double-tap zoom delay on the sheet's buttons */
+/* the backdrop fades while a sheet is dragged: sheet.js sets --sheet-drag (0 open … 1 gone) on the dialog, ::backdrop inherits it */
+.sheet::backdrop { background: rgb(40 26 21 / calc(.5 * (1 - var(--sheet-drag, 0)))); }
+.sheet[data-settling]::backdrop { transition: background-color .22s ease-out; }
 .sheet__body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
 .sheet__foot { flex: none; border-top: 1px solid rgb(230 211 184 / .7); background: #fff; padding: .875rem 1rem max(.875rem, env(safe-area-inset-bottom)); }
 .sheet__grip { display: none; }

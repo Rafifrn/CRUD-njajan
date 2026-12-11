@@ -11,6 +11,7 @@ export default defineConfig({
                 'resources/js/app.js',
                 'resources/js/order-live.js',
                 'resources/js/toaster.js',
+                'resources/js/sheet.js',
             ],
             refresh: true,
         }),
