@@ -22,14 +22,15 @@
     </ul>
 
     <p><strong>Total:</strong> Rp{{ number_format($order->total, 0, ',', '.') }}</p>
-    @if ($order->status !== 'selesai')
-    <form action="{{ route('admin.orders.updateStatus', $order->id) }}" method="POST" onsubmit="return confirm('Tandai pesanan sebagai selesai?')">
+    @if (in_array($order->status, ['pending', 'diproses', 'selesai'], true))
+    @php $next = $order->status === 'selesai' ? ['diambil', 'Tandai Sudah Diambil'] : ['selesai', 'Tandai Siap Diambil']; @endphp
+    <form action="{{ route('admin.orders.updateStatus', $order->id) }}" method="POST" onsubmit="return confirm('{{ $next[1] }}?')">
         @csrf
         @method('PATCH')
-        <input type="hidden" name="status" value="selesai">
-        <button type="submit" class="btn btn-success mt-3">Tandai Selesai</button>
+        <input type="hidden" name="status" value="{{ $next[0] }}">
+        <button type="submit" class="btn btn-success mt-3">{{ $next[1] }}</button>
     </form>
-@else
+@elseif ($order->status === 'diambil')
     <div class="alert alert-success mt-3">
         Pesanan ini sudah <strong>Selesai</strong>.
     </div>

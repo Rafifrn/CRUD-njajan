@@ -38,7 +38,7 @@ class TenantOrders extends Component
         return Order::with(['user', 'orderItems', 'payment'])
             ->where('tenant_id', $this->tenant->id)
             ->whereDate('order_date', $this->tanggal)
-            ->whereIn('status', ['pending', 'diproses'])
+            ->active() // includes ready orders until they auto-complete
             ->orderBy('queue_number')
             ->orderBy('order_date')
             ->get();
@@ -50,7 +50,7 @@ class TenantOrders extends Component
         return Order::with(['user', 'orderItems', 'payment'])
             ->where('tenant_id', $this->tenant->id)
             ->whereDate('order_date', $this->tanggal)
-            ->whereIn('status', ['selesai', 'dibatalkan'])
+            ->inactive()
             ->orderBy('order_date', 'desc')
             ->get();
     }
@@ -59,6 +59,7 @@ class TenantOrders extends Component
     public const TRANSITIONS = [
         'pending' => ['diproses', 'selesai'],
         'diproses' => ['selesai'],
+        'selesai' => ['diambil'], // "Sudah diambil": complete early instead of waiting for the auto-complete window
     ];
 
     public function updateStatus(int $orderId, string $status): void

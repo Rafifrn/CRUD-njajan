@@ -2,11 +2,14 @@
 // Also the single listener for order status: diffs every snapshot against what this tab has already seen
 // (sessionStorage) and toasts only real changes, so reloads and page changes never repeat a toast.
 // Snapshots come from the server-rendered boot data, from order-live.js (on /pesanan) or from the poll below (elsewhere).
+import { leave } from './leave.js';
+
 const EASE = 'cubic-bezier(.16, 1, .3, 1)'; // ease-out-expo
 const MAX_VISIBLE = 3;
 const GAP = 14;
 const INTERVAL = 10000;
 const STORE = 'njajan.orders';
+const WAITING = ['pending', 'diproses', 'selesai']; // keep polling while any order may still change or auto-complete (mirrors MyOrders::ACTIVE)
 const RANK = { pending: 0, diproses: 1, selesai: 2, dibatalkan: 3 };
 const ICONS = { // lucide paths
     default: '<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 17.5v-11"/>',
@@ -155,7 +158,7 @@ const write = (v) => { try { sessionStorage.setItem(STORE, JSON.stringify(v)); }
 
 // /home order cards: status colours come from data-status; the shadcn Progress slides to its new value (CSS transition,
 // instant under reduced motion) and a ready order gets one soft pulse.
-function paint(el, status) {
+function paint(el, status, o) {
     const was = el.dataset.status;
     el.dataset.status = status;
     const bar = el.querySelector('[role="progressbar"]');
@@ -165,6 +168,8 @@ function paint(el, status) {
         bar.setAttribute('aria-valuetext', text);
         bar.firstElementChild.style.transform = `translateX(-${100 - value}%)`;
     }
+    const note = el.querySelector('[data-auto-complete]');
+    if (note && o?.auto_complete_at) note.textContent = `Otomatis selesai pukul ${new Date(o.auto_complete_at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Jakarta' })}`;
     if (was !== status && status === 'selesai' && !reduced.matches) {
         el.animate([{ boxShadow: '0 0 0 0 rgb(4 120 87 / .35)' }, { boxShadow: '0 0 0 14px rgb(4 120 87 / 0)' }], { duration: 700, easing: 'ease-out' });
     }
@@ -175,12 +180,29 @@ const ago = (iso) => {
     return m < 1 ? 'Baru saja' : m < 60 ? `${m} mnt lalu` : m < 1440 ? `${Math.floor(m / 60)} jam lalu` : `${Math.floor(m / 1440)} hari lalu`;
 };
 
+// An order that is no longer in the poll has completed (it lives in Riwayat now): its /home card collapses away, no toast.
+function retire(orders) {
+    const ids = new Set(orders.map((o) => String(o.id)));
+    for (const el of document.querySelectorAll('[data-live-order]:not([data-leaving])')) {
+        if (ids.has(el.dataset.liveOrder)) continue;
+        el.dataset.leaving = '';
+        leave(el.closest('li') ?? el).then(() => {
+            const box = document.querySelector('[data-active-orders]');
+            if (!box || box.querySelector('[data-live-order]')) return;
+            box.querySelector('ul')?.remove();
+            const tpl = box.querySelector('template[data-active-empty-tpl]');
+            tpl?.replaceWith(tpl.content.cloneNode(true));
+        });
+    }
+}
+
 function seen(orders) {
+    retire(orders);
     const before = read();
     const after = {};
     for (const o of orders) {
         after[o.id] = o.status;
-        document.querySelectorAll(`[data-live-order="${Number(o.id)}"]`).forEach((el) => paint(el, o.status));
+        document.querySelectorAll(`[data-live-order="${Number(o.id)}"]`).forEach((el) => paint(el, o.status, o));
         const prev = before[o.id];
         const make = FOR_STATUS[o.status];
         // unknown id = first sight: seed silently; only forward moves are news
@@ -215,7 +237,7 @@ function poll(url) {
             const { orders } = await res.json();
             fails = 0;
             seen(orders);
-            if (!orders.some((o) => o.status === 'pending' || o.status === 'diproses')) stopped = true; // nothing left to wait for
+            if (!orders.some((o) => WAITING.includes(o.status))) stopped = true; // nothing left to wait for
         } catch { fails++; } finally { busy = false; schedule(); } // 5xx / offline: back off, keep the view
     }
     document.addEventListener('visibilitychange', () => (document.hidden ? clearTimeout(timer) : tick()));

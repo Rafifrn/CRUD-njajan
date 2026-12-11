@@ -27,7 +27,7 @@ test('pesanan: kartu membawa data-order-id/status, stepper & region aria-live', 
         ->assertSee('aria-live="polite"', false);
 });
 
-test('pesanan: status selesai tampil "Siap diambil" untuk user, tenant/admin tetap "Selesai"', function () {
+test('pesanan: status selesai tampil "Siap diambil" di semua tampilan; diambil tampil "Selesai"', function () {
     $user = makeUser();
     orderFor($user, 'selesai');
 
@@ -36,8 +36,9 @@ test('pesanan: status selesai tampil "Siap diambil" untuk user, tenant/admin tet
         ->assertSee('data-check', false)
         ->assertSeeInOrder(['data-steps', 'Siap diambil'])
         ->assertDontSee('data-status-badge', false);
-    // shared partial (tenant/admin) is unchanged
-    expect(view('partials.order-status', ['status' => 'selesai'])->render())->toContain('Selesai')->not->toContain('Siap diambil');
+    // the shared partial (tenant/admin) now agrees with the customer wording
+    expect(view('partials.order-status', ['status' => 'selesai'])->render())->toContain('Siap diambil')
+        ->and(view('partials.order-status', ['status' => 'diambil'])->render())->toContain('Selesai')->not->toContain('Siap diambil');
 });
 
 test('pesanan dibatalkan tidak menampilkan stepper', function () {

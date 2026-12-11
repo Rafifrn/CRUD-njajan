@@ -43,6 +43,9 @@
                             <span class="px-3 py-1 text-xs font-bold rounded-full bg-sage-mist text-deep-forest">Menunggu</span>
                         @elseif ($order->status === 'diproses')
                             <span class="px-3 py-1 text-xs font-bold rounded-full bg-amber-200 text-coffee-bean">Diproses</span>
+                        @elseif ($order->status === 'selesai')
+                            <span class="px-3 py-1 text-xs font-bold rounded-full bg-emerald-50 text-emerald-900 ring-1 ring-emerald-200">Siap diambil</span>
+                            @if ($order->auto_complete_at)<span class="text-xs text-warm-gray">Otomatis selesai {{ $order->auto_complete_at->format('H:i') }}</span>@endif
                         @endif
                     </div>
                 </div>
@@ -67,10 +70,17 @@
                                 Proses Pesanan
                             </button>
                         @endif
-                        <button wire:click="updateStatus({{ $order->id }}, 'selesai')"
-                                class="px-5 py-2 rounded-full bg-lime-glow hover:bg-amber-400 text-coffee-bean font-bold transition">
-                            Selesai
-                        </button>
+                        @if ($order->status === 'selesai')
+                            <button wire:click="updateStatus({{ $order->id }}, 'diambil')"
+                                    class="px-5 py-2 rounded-full bg-lime-glow hover:bg-amber-400 text-coffee-bean font-bold transition">
+                                Sudah diambil
+                            </button>
+                        @else
+                            <button wire:click="updateStatus({{ $order->id }}, 'selesai')"
+                                    class="px-5 py-2 rounded-full bg-lime-glow hover:bg-amber-400 text-coffee-bean font-bold transition">
+                                Siap diambil
+                            </button>
+                        @endif
                     </div>
                 </div>
             </div>
@@ -95,8 +105,8 @@
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
                         @include('livewire.partials.walk-in-badge')
-                        @if ($order->status === 'selesai')
-                            <span class="px-3 py-1 text-xs font-bold rounded-full bg-lime-glow text-coffee-bean">Selesai</span>
+                        @if ($order->display_status === 'diambil')
+                            <span class="px-3 py-1 text-xs font-bold rounded-full bg-emerald-700 text-white">Selesai</span>
                         @else
                             <span class="px-3 py-1 text-xs font-bold rounded-full bg-red-100 text-red-800">Dibatalkan</span>
                         @endif
