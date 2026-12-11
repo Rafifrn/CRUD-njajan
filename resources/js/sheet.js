@@ -1,5 +1,5 @@
 // Swipeable bottom sheets for the customer menu (options sheet + cart sheet), Vaul behaviour without React.
-// shadcn's Drawer is Vaul (React only); gestures here come from @use-gesture/vanilla (MIT), springs from Motion (already bundled).
+// shadcn's Drawer is Vaul (React only); gestures here come from @use-gesture/vanilla (MIT), the spring curve from Motion (already a dependency).
 // The native <dialog> keeps doing what it is good at: modal semantics, inert page, focus trap, Esc. This file only adds touch:
 //  - drag the grip, the header or the footer to move the sheet 1:1; above its open position it resists (rubber band)
 //  - the scrolling body scrolls normally; only a pull DOWN while it is scrolled to the very top drags the sheet
@@ -9,7 +9,7 @@
 // Dragging is an extra: "x", tap on the backdrop, Esc and the bar's click stay (WCAG 2.2 · 2.5.7 Dragging Movements needs a single-pointer alternative).
 // Phones only (< 640 px, where the sheet is anchored to the bottom); from sm up the dialog is a centred modal and not draggable.
 import { DragGesture } from '@use-gesture/vanilla';
-import { animate } from 'motion/mini';
+import { generateLinearEasing, spring } from 'motion';
 
 const DISMISS_RATIO = 0.3; // fraction of the sheet's height
 const DISMISS_VELOCITY = 0.4; // px per ms, downward
@@ -17,6 +17,13 @@ const SLOP = 3; // px before we decide who owns a touch: the sheet or the scroll
 const phone = matchMedia('(max-width: 639px)');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const at = (y) => `translate3d(0, ${y}px, 0)`;
+
+// Motion's spring generator sampled into a CSS linear() easing and played with the native Web Animations API: the browser runs the
+// spring off the main thread. Without linear() support (pre-2023 browsers) the easing is ignored and the move is a plain tween.
+const gen = spring({ keyframes: [0, 1], stiffness: 520, damping: 40, mass: 1 });
+const SPRING_MS = gen.calculatedDuration ?? 500;
+const SPRING = { duration: SPRING_MS, easing: generateLinearEasing((p) => gen.next(p * SPRING_MS).value, SPRING_MS) };
+const DISMISS = { duration: 220, easing: 'cubic-bezier(.32, .72, 0, 1)' };
 
 /** The click that follows a drag (mouse only: browsers already drop it after a touch drag) is cancelled once. */
 function swallowNextClick() {
@@ -51,8 +58,10 @@ export function attachSheet(dialog) {
             paint(to, height);
             return done();
         }
-        motion = animate(dialog, { transform: [at(from), at(to)] }, options);
-        motion.finished.then(() => { motion = null; paint(to, height); done(); }, () => {});
+        motion = dialog.animate({ transform: [at(from), at(to)] }, { ...options, fill: 'both' });
+        // fill: 'both' keeps the end state until reset() cancels the animation (on close, or right here for the spring back):
+        // forgetting it would leave a dismissed sheet parked off-screen the next time it opens
+        motion.finished.then(() => { paint(to, height); done(); }, () => {});
     };
 
     // Who owns this touch? Decided on the first few pixels, in the capture phase and BEFORE the browser starts to scroll,
@@ -88,9 +97,9 @@ export function attachSheet(dialog) {
         swallowNextClick(); // a mouse drag that ends on a button must not press it
         const dismiss = y > height * DISMISS_RATIO || (dirY > 0 && vy > DISMISS_VELOCITY && y > 0);
         if (dismiss) {
-            run(y, height, height, { duration: 0.22, ease: [0.32, 0.72, 0, 1] }, () => dialog.close());
+            run(y, height, height, DISMISS, () => dialog.close());
         } else {
-            run(y, 0, height, { type: 'spring', stiffness: 520, damping: 40 }, reset); // back to rest, like Vaul
+            run(y, 0, height, SPRING, reset); // back to rest, like Vaul
         }
     }, {
         axis: 'y',
