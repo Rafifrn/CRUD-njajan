@@ -76,6 +76,7 @@ class QueueEta
 
         $queue = Order::with('orderItems:id,order_id,prep_minutes')
             ->whereIn('tenant_id', $targets->pluck('tenant_id')->unique())
+            ->queueing() // Tertunda orders (pending since before today) hold nobody up
             ->whereIn('status', ['pending', Order::STATUS_PROCESSING])
             ->get(['id', 'tenant_id', 'status', 'created_at', 'processing_at', 'updated_at'])
             ->groupBy('tenant_id');
