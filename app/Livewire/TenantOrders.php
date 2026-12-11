@@ -38,7 +38,8 @@ class TenantOrders extends Component
     {
         return Order::with(['user', 'orderItems', 'payment'])
             ->where('tenant_id', $this->tenant->id)
-            ->whereDate('order_date', $this->tanggal)
+            // today's tab also lists Tertunda orders (pending since a previous day): they left the line, not the tenant's to-do
+            ->where(fn ($d) => $d->whereDate('order_date', $this->tanggal)->when($this->tanggal === now()->toDateString(), fn ($q) => $q->orWhere(fn ($s) => $s->stale())))
             ->active() // includes ready orders until they auto-complete
             ->orderBy('created_at') // arrival order: queue numbers repeat (docs/adr/0003)
             ->orderBy('id')
