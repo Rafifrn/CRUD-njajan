@@ -188,3 +188,12 @@ test('the product fallback does not add a query per order (no N+1)', function ()
 
     expect($count())->toBe($few);
 });
+
+test('a legacy pending row without created_at is not Tertunda and stays in the queue', function () {
+    $t = makeTenant();
+    $o = stOrder($t, 'pending', 4, 5);
+    DB::table('orders')->where('id', $o->id)->update(['created_at' => null]);
+
+    expect(Order::queueing()->whereKey($o->id)->exists())->toBeTrue()->and($o->fresh()->isStale())->toBeFalse()
+        ->and(QueueNumber::next($t->id)['number'])->toBe(5);
+});

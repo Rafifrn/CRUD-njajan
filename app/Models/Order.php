@@ -144,7 +144,8 @@ class Order extends Model
      */
     public function scopeQueueing(Builder $q): void
     {
-        $q->active()->whereNot(fn ($w) => $w->stale());
+        // orWhereNull: SQL's NOT(NULL) would drop a legacy row without created_at, which isStale() treats as not stale
+        $q->active()->where(fn ($w) => $w->whereNot(fn ($s) => $s->stale())->orWhereNull('created_at'));
     }
 
     public function isStale(): bool
