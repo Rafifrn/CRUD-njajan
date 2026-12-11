@@ -8,4 +8,8 @@
 
 **Riwayat** — the customer's list of every order they ever placed, whatever its status.
 
-**Estimasi siap** — the minutes a customer should expect to wait until an order in Diproses is Siap diambil: the tenant's queue ahead plus the order's own remaining prep time (see docs/adr/0002). Shown only while Diproses.
+**Estimasi siap** — the time a customer should expect to wait until an order in Diproses is Siap diambil: the tenant's queue ahead plus the order's own remaining prep time (see docs/adr/0002). Customers see it as a live minutes:seconds countdown, only while Diproses; it never shows as written text.
+
+**Nomor antrian** — the number a customer is called by ("No. 7"). Given once, when the order is placed: one more than the largest Nomor antrian among the tenant's Pesanan aktif, or 1 when the tenant has none (see docs/adr/0003). It never changes afterwards, and a number can come back once the order that held it is no longer Pesanan aktif.
+
+**Antrian** — the order in which a tenant prepares its Pesanan aktif: by arrival, not by Nomor antrian (numbers repeat).

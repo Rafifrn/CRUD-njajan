@@ -40,8 +40,8 @@ class TenantOrders extends Component
             ->where('tenant_id', $this->tenant->id)
             ->whereDate('order_date', $this->tanggal)
             ->active() // includes ready orders until they auto-complete
-            ->orderBy('queue_number')
-            ->orderBy('order_date')
+            ->orderBy('created_at') // arrival order: queue numbers repeat (docs/adr/0003)
+            ->orderBy('id')
             ->get()
             ->tap(fn ($orders) => QueueEta::attach($orders));
     }

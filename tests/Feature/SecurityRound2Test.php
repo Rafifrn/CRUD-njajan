@@ -14,7 +14,6 @@ use App\Models\OrderItem;
 use App\Models\ProductOption;
 use App\Models\ProductOptionGroup;
 use App\Models\Tenant;
-use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
@@ -262,12 +261,8 @@ test('OK hours input validation rejects junk', function (string $o, string $c) {
 
 // ---------------------------------------------------------------- queue numbers
 
-test('OK unique index (tenant, date, number) is a hard backstop', function () {
-    $t = makeTenant();
-    $mk = fn () => Order::create(['kode' => 'K'.uniqid(), 'tenant_id' => $t->id, 'items' => [], 'total' => 1, 'status' => 'pending', 'payment_status' => 'unpaid', 'order_date' => now(), 'queue_date' => '2026-12-10', 'queue_number' => 1]);
-    $mk();
-    expect(fn () => $mk())->toThrow(QueryException::class);
-});
+// The unique index (tenant, date, number) is gone on purpose (docs/adr/0003): numbers repeat once the queue empties.
+// What keeps active numbers distinct is the tenant row lock; see QueueNumberTest ("penomoran terjadi di dalam transaksi...").
 
 test('OK queue numbers: online + walk-in share one sequence, cancelled keeps number, other tenant independent', function () {
     [$t, $p] = sTea();

@@ -53,7 +53,7 @@ afterEach(fn () => Carbon::setTestNow());
 
 // --- F1 queue rollover ------------------------------------------------------
 
-test('QA queue: rollover 00:00 WIB berlaku bersamaan untuk checkout dan walk-in (urutan campur)', function () {
+test('QA queue: lewat 00:00 WIB nomor TIDAK reset (pesanan masih aktif), queue_date tetap tercatat; nama "Walk-in #N" tetap reset harian', function () {
     $tenant = makeTenant();
     $kasir = makeKasir($tenant);
     $p = makeMakanan($tenant);
@@ -68,13 +68,13 @@ test('QA queue: rollover 00:00 WIB berlaku bersamaan untuk checkout dan walk-in 
     qa2Walkin($kasir, $line, 'Budi');
 
     expect(Order::orderBy('id')->get()->map(fn ($o) => $o->queue_date->toDateString().'#'.$o->queue_number)->all())
-        ->toBe(['2026-12-10#1', '2026-12-10#2', '2026-12-11#1', '2026-12-11#2', '2026-12-11#3']);
-    // anonymous "Walk-in #N" counter also restarts with the day
+        ->toBe(['2026-12-10#1', '2026-12-10#2', '2026-12-11#3', '2026-12-11#4', '2026-12-11#5']);
+    // the anonymous "Walk-in #N" counter (a name, not the queue number) still restarts with the day
     expect(Order::where('customer_name', 'like', 'Walk-in #%')->orderBy('id')->pluck('customer_name')->all())
         ->toBe(['Walk-in #1', 'Walk-in #1']);
 });
 
-test('QA queue: rollover sinkron antara tenant — tenant B tidak ikut nomor tenant A', function () {
+test('QA queue: tenant B tidak ikut nomor tenant A, juga lewat tengah malam', function () {
     $a = makeTenant();
     $b = makeTenant();
     $pa = makeMakanan($a);
@@ -84,7 +84,7 @@ test('QA queue: rollover sinkron antara tenant — tenant B tidak ikut nomor ten
     Carbon::setTestNow('2026-12-11 00:00:01');
     qa2Checkout([['product_type' => 'makanan', 'id' => $pb->id, 'qty' => 1]])->assertOk();
 
-    expect(Order::where('tenant_id', $b->id)->orderBy('id')->pluck('queue_number')->all())->toBe([1, 1])
+    expect(Order::where('tenant_id', $b->id)->orderBy('id')->pluck('queue_number')->all())->toBe([1, 2])
         ->and(Order::where('tenant_id', $a->id)->pluck('queue_number')->all())->toBe([1]);
 });
 
