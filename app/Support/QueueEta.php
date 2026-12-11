@@ -49,10 +49,13 @@ class QueueEta
         return $ahead ? max($left, self::OVERDUE_AHEAD) : $left;
     }
 
-    /** True when $other arrived before $order (same tenant): created_at, then id. */
+    /** True when $other arrived before $order (same tenant): created_at (whole seconds; a legacy row without one sorts first), then id. */
     private static function arrivedBefore(Order $other, Order $order): bool
     {
-        return $other->created_at->lt($order->created_at) || ($other->created_at->eq($order->created_at) && $other->id < $order->id);
+        $a = $other->created_at?->getTimestamp() ?? 0;
+        $b = $order->created_at?->getTimestamp() ?? 0;
+
+        return $a < $b || ($a === $b && $other->id < $order->id);
     }
 
     /**

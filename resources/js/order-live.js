@@ -22,7 +22,8 @@ function plain(card) {
     const copy = card.cloneNode(true);
     copy.querySelectorAll(COUNTDOWN).forEach((el) => {
         ['data-eta-deadline', 'data-eta-now', 'aria-label'].forEach((a) => el.removeAttribute(a));
-        el.querySelector('[data-eta-text]').textContent = '';
+        const text = el.querySelector('[data-eta-text]');
+        if (text) text.textContent = '';
     });
     return copy.outerHTML;
 }

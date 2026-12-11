@@ -18,6 +18,13 @@ const phone = matchMedia('(max-width: 639px)');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const at = (y) => `translate3d(0, ${y}px, 0)`;
 
+/** The click that follows a drag (mouse only: browsers already drop it after a touch drag) is cancelled once. */
+function swallowNextClick() {
+    const stop = (e) => { e.preventDefault(); e.stopPropagation(); };
+    document.addEventListener('click', stop, { capture: true, once: true });
+    setTimeout(() => document.removeEventListener('click', stop, { capture: true }), 100);
+}
+
 /** Turn one `dialog.sheet` into a draggable sheet. */
 export function attachSheet(dialog) {
     let touch = null; // the finger that is down: { y0, scroller, owned: undefined | true | false }
@@ -65,8 +72,7 @@ export function attachSheet(dialog) {
         if (touch.owned && e.cancelable) e.preventDefault(); // the page and the body must not scroll under a sheet drag
     }, { capture: true, passive: false });
 
-    new DragGesture(dialog, ({ first, last, tap, cancel, offset: [, oy], velocity: [, vy], direction: [, dirY] }) => {
-        if (tap) return;
+    new DragGesture(dialog, ({ first, last, cancel, offset: [, oy], velocity: [, vy], direction: [, dirY] }) => {
         const height = dialog.offsetHeight;
         if (first) {
             if (!touch?.owned) return cancel(); // not ours: let the body scroll
@@ -79,6 +85,7 @@ export function attachSheet(dialog) {
         if (!touch?.owned) return;
         if (!last) return paint(oy, height);
 
+        swallowNextClick(); // a mouse drag that ends on a button must not press it
         const dismiss = y > height * DISMISS_RATIO || (dirY > 0 && vy > DISMISS_VELOCITY && y > 0);
         if (dismiss) {
             run(y, height, height, { duration: 0.22, ease: [0.32, 0.72, 0, 1] }, () => dialog.close());
@@ -87,7 +94,7 @@ export function attachSheet(dialog) {
         }
     }, {
         axis: 'y',
-        filterTaps: true, // a tap is a tap: no drag, the click goes through
+        // no filterTaps: with it the library swallows EVERY click that did not start as a touch, which breaks the mouse on hybrid devices
         threshold: SLOP + 1,
         pointer: { touch: true },
         from: () => [0, 0],
@@ -100,13 +107,12 @@ export function attachSheet(dialog) {
 
 /** Swipe up on `bar` (or tap it, which stays a normal click) to open `dialog`: the page listens for `sheet:open` and opens it. */
 function attachOpener(bar, dialog) {
-    new DragGesture(bar, ({ last, tap, movement: [, my], velocity: [, vy], direction: [, dirY] }) => {
-        if (tap) return;
+    new DragGesture(bar, ({ last, movement: [, my], velocity: [, vy], direction: [, dirY] }) => {
         const lift = Math.min(0, my) * 0.35; // the bar follows a little, so the swipe feels connected
         if (!last) return void (bar.style.transform = at(lift));
         bar.style.transform = '';
         if (my < -40 || (dirY < 0 && vy > DISMISS_VELOCITY && my < -8)) dialog.dispatchEvent(new CustomEvent('sheet:open'));
-    }, { axis: 'y', filterTaps: true, threshold: SLOP + 1, pointer: { touch: true } });
+    }, { axis: 'y', threshold: SLOP + 1, pointer: { touch: true } });
 }
 
 document.querySelectorAll('dialog.sheet').forEach(attachSheet);

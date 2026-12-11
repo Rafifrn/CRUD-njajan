@@ -22,8 +22,8 @@ function localDeadline(el) {
     return el._local;
 }
 
-export const format = (seconds) => (seconds <= 0 ? 'Sebentar lagi' : `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`);
-export const label = (seconds) => (seconds <= 0 ? 'Perkiraan siap sebentar lagi' : `Perkiraan siap dalam ${Math.ceil(seconds / 60)} menit`);
+const format = (seconds) => (seconds <= 0 ? 'Sebentar lagi' : `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`);
+const label = (seconds) => (seconds <= 0 ? 'Perkiraan siap sebentar lagi' : `Perkiraan siap dalam ${Math.ceil(seconds / 60)} menit`);
 
 function paint(el) {
     const seconds = Math.max(0, Math.ceil((localDeadline(el) - Date.now()) / 1000));
@@ -37,12 +37,12 @@ function paint(el) {
     }
 }
 
-export function tick() {
+function tick() {
     document.querySelectorAll(SELECTOR).forEach(paint);
 }
 
-/** Start (idempotent). Also call after the DOM gained a countdown. */
-export function start() {
+/** Start (idempotent). */
+function start() {
     if (timer || document.hidden) return;
     tick();
     timer = setInterval(tick, 1000);

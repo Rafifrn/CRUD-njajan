@@ -327,3 +327,14 @@ test('kasir (walk-in) orders snapshot prep_minutes as well', function () {
 
     expect(OrderItem::sole()->prep_minutes)->toBe(6);
 });
+
+test('a legacy order without created_at cannot break the queue maths', function () {
+    $u = makeUser();
+    $t = makeTenant();
+    $legacy = etaOrder($t, 'diproses', 1, [10]);
+    DB::table('orders')->where('id', $legacy->id)->update(['created_at' => null]);
+    $mine = etaOrder($t, 'diproses', 2, [5], $u);
+
+    $this->actingAs($u)->get('/home')->assertOk();
+    expect(etaOf($mine))->toBeInt();
+});
