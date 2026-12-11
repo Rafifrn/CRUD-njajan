@@ -133,6 +133,7 @@ test('lintas tengah malam: pesanan aktif tetap menahan nomornya, tidak ada reset
 
     Carbon::setTestNow('2026-12-10 23:59:00');
     $late = qPlace($user, $p);
+    $late->changeStatus('diproses', null); // started before midnight; a still-Menunggu order is Tertunda after it (StalePendingTest)
     Carbon::setTestNow('2026-12-11 00:00:00');
     $after = qPlace($user, $p);
 

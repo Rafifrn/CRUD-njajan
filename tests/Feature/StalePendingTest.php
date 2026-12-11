@@ -83,7 +83,7 @@ test("a Tertunda order does not hold its number while today's orders do", functi
     expect(QueueNumber::next($t->id)['number'])->toBe(2);
 });
 
-test("a diproses order from yesterday is not Tertunda: it keeps its number and its place", function () {
+test('a diproses order from yesterday is not Tertunda: it keeps its number and its place', function () {
     $t = makeTenant();
     stOrder($t, 'diproses', 4, 5, '2026-12-10 20:24:00');
 
