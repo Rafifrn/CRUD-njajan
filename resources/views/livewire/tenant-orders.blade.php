@@ -43,7 +43,7 @@
                             <span class="px-3 py-1 text-xs font-bold rounded-full bg-sage-mist text-deep-forest">Menunggu</span>
                         @elseif ($order->status === 'diproses')
                             <span class="px-3 py-1 text-xs font-bold rounded-full bg-amber-200 text-coffee-bean">Diproses</span>
-                            @if ($order->eta_minutes !== null)<span class="text-xs font-semibold text-warm-gray num" data-eta>{{ \App\Support\QueueEta::short($order->eta_minutes) }}</span>@endif
+                            @if ($order->eta_seconds !== null)<x-eta-countdown :seconds="$order->eta_seconds" class="text-sm" />@endif
                         @elseif ($order->status === 'selesai')
                             <span class="px-3 py-1 text-xs font-bold rounded-full bg-emerald-50 text-emerald-900 ring-1 ring-emerald-200">Siap diambil</span>
                         @endif
@@ -65,20 +65,24 @@
 
                     <div class="flex flex-wrap gap-2 mt-5">
                         @if ($order->status === 'pending')
-                            <button wire:click="updateStatus({{ $order->id }}, 'diproses')"
-                                    class="px-5 py-2 rounded-full bg-amber-100 hover:bg-amber-100/80 text-forest-shadow font-bold transition">
+                            {{-- the main road goes through Diproses (it starts the customer's countdown); skipping it is the quiet option --}}
+                            <button wire:click="updateStatus({{ $order->id }}, 'diproses')" data-primary-action="proses"
+                                    class="px-5 py-2 rounded-full bg-lime-glow hover:bg-amber-400 text-coffee-bean font-bold transition">
                                 Proses Pesanan
                             </button>
-                        @endif
-                        @if ($order->status === 'selesai')
-                            <button wire:click="updateStatus({{ $order->id }}, 'diambil')"
-                                    class="px-5 py-2 rounded-full bg-lime-glow hover:bg-amber-400 text-coffee-bean font-bold transition">
-                                Sudah diambil
+                            <button wire:click="updateStatus({{ $order->id }}, 'selesai')" data-skip-action
+                                    class="px-4 py-2 rounded-full text-sm font-semibold text-warm-gray ring-1 ring-warm-sand hover:bg-sage-mist transition">
+                                Langsung siap diambil
                             </button>
-                        @else
-                            <button wire:click="updateStatus({{ $order->id }}, 'selesai')"
+                        @elseif ($order->status === 'diproses')
+                            <button wire:click="updateStatus({{ $order->id }}, 'selesai')" data-primary-action="siap"
                                     class="px-5 py-2 rounded-full bg-lime-glow hover:bg-amber-400 text-coffee-bean font-bold transition">
                                 Siap diambil
+                            </button>
+                        @elseif ($order->status === 'selesai')
+                            <button wire:click="updateStatus({{ $order->id }}, 'diambil')" data-primary-action="diambil"
+                                    class="px-5 py-2 rounded-full bg-lime-glow hover:bg-amber-400 text-coffee-bean font-bold transition">
+                                Sudah diambil
                             </button>
                         @endif
                     </div>

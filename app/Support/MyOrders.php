@@ -29,7 +29,7 @@ class MyOrders
                 ->latest('id')
                 ->limit(50)
                 ->get());
-            QueueEta::attach($cache->get($key)); // one query for all of the user's diproses orders
+            QueueEta::attach($cache->get($key)); // one query for all of the user's diproses orders (seconds left, shown as a countdown)
         }
 
         return $cache->get($key);
@@ -80,7 +80,8 @@ class MyOrders
             'status' => $o->status,
             'queue_number' => $o->queue_number,
             'tenant' => $o->tenant?->name ?? 'Toko',
-            'eta' => QueueEta::label($o->eta_minutes ?? null),
+            'eta_seconds' => $o->eta_seconds ?? null,
+            'eta_deadline' => QueueEta::deadlineMs($o->eta_seconds ?? null),
             'updated_at' => $o->updated_at?->toIso8601String(),
         ];
     }

@@ -5,6 +5,7 @@
     if ($withOrders ?? false) {
         $mine = \App\Support\MyOrders::today(auth()->user());
         $boot['orders'] = $mine->map(fn ($o) => \App\Support\MyOrders::row($o))->values();
+        $boot['now'] = \App\Support\QueueEta::nowMs();
         if ($mine->whereIn('status', \App\Support\MyOrders::ACTIVE)->isNotEmpty()) {
             $boot['poll'] = route('pesanan.status', [], false);
         }

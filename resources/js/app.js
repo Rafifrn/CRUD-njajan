@@ -1,4 +1,5 @@
 import './bootstrap';
+import './eta-countdown.js';
 
 // Navbar: mobile menu + user dropdown (shared by every layout)
 document.addEventListener('DOMContentLoaded', () => {

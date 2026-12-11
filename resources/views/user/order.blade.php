@@ -65,8 +65,12 @@
                 </div>
                 <div class="flex flex-1 flex-col p-3">
                     <h2 class="min-h-[2.5rem] font-sans text-[15px] font-bold leading-tight" style="font-family:var(--font-sans);letter-spacing:0"><button type="button" class="line-clamp-2 w-full text-left">{{ $p->name }}</button></h2>
-                    <p class="mt-0.5 truncate text-xs text-warm-gray">{{ $p->tenant->name ?? 'Tenant' }}</p>
-                    <div class="mt-2 flex items-baseline justify-between gap-2">
+                    @if (filled(trim((string) $p->description)))
+                        {{-- 1 line on the 2-column phone grid, 2 from md; #6f5d52 on white is 6.2:1 (AA) --}}
+                        <p class="mt-1 line-clamp-1 text-xs leading-snug text-warm-gray md:line-clamp-2" data-card-desc>{{ $p->description }}</p>
+                    @endif
+                    <p class="mt-1 truncate text-xs text-warm-gray">{{ $p->tenant->name ?? 'Tenant' }}</p>
+                    <div class="mt-auto flex items-baseline justify-between gap-2 pt-2"> {{-- mt-auto: prices and buttons line up across a row whatever the text above --}}
                         <span class="num font-bold">Rp{{ number_format($p->price, 0, ',', '.') }}</span>
                         <span class="opt-count hidden text-[11px] font-semibold text-mauve-bark" data-oc="{{ $row['type'] }}-{{ $p->id }}" aria-live="polite"></span>
                     </div>
@@ -111,7 +115,8 @@
 </div>
 
 {{-- Phone cart bar (appears with the first item) --}}
-<div id="cart-bar" class="fixed inset-x-0 bottom-0 z-40 hidden p-3 pb-[max(.75rem,env(safe-area-inset-bottom))] lg:hidden">
+{{-- tap opens the cart; swiping up on the bar does too (resources/js/sheet.js, touch-none = the bar owns its vertical touches) --}}
+<div id="cart-bar" data-swipe-opens="cart-sheet" class="fixed inset-x-0 bottom-0 z-40 hidden touch-none p-3 pb-[max(.75rem,env(safe-area-inset-bottom))] lg:hidden">
     <button type="button" id="cart-open" class="flex min-h-14 w-full items-center gap-3 rounded-2xl bg-coffee-bean px-4 text-amber-50 shadow-lift active:scale-[.99]" aria-haspopup="dialog">
         <span class="relative grid size-9 place-items-center rounded-full bg-amber-50/10"><x-icon name="cart" class="size-5 text-lime-glow" /><span data-cart-count class="num absolute -right-1 -top-1 grid min-w-5 place-items-center rounded-full bg-lime-glow px-1 text-[11px] font-bold leading-5 text-coffee-bean">0</span></span>
         <span class="text-sm font-semibold">Lihat keranjang</span>
@@ -179,6 +184,7 @@
 @endsection
 
 @section('scripts')
+@vite('resources/js/sheet.js')
 <script>
 // cart survives navigating to other pages (sessionStorage = per browser tab)
 let cart = {};
@@ -459,6 +465,7 @@ function render() {
 // phone cart sheet: the bar opens it; the desktop aside needs no toggle
 const cartSheet = $('#cart-sheet');
 $('#cart-open').addEventListener('click', () => openDialog(cartSheet));
+cartSheet.addEventListener('sheet:open', () => openDialog(cartSheet)); // swipe-up on the bar (sheet.js)
 $('#cs-close').addEventListener('click', () => cartSheet.close());
 cartSheet.addEventListener('click', (e) => { if (e.target === cartSheet) cartSheet.close(); });
 matchMedia('(min-width: 1024px)').addEventListener('change', (e) => { if (e.matches && cartSheet.open) cartSheet.close(); });

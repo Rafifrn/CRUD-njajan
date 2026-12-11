@@ -6,20 +6,26 @@ use App\Models\Order;
 use Illuminate\Support\Collection;
 
 /**
- * "Estimasi siap": minutes until an order that is being prepared (status diproses) is ready.
+ * "Estimasi siap": the seconds until an order that is being prepared (status diproses) is ready; customers see it as a
+ * live mm:ss countdown (resources/js/eta-countdown.js), never as "± N menit" text.
  *
- * Rule (see GLOSSARY.md "Estimasi siap" and docs/adr/0002): a tenant prepares one queue, in queue-number order.
- * ETA(X) = remaining duration of every unfinished order ahead of X (same tenant, today, lower queue number, walk-ins included)
+ * Rule (see GLOSSARY.md "Estimasi siap" and docs/adr/0002): a tenant prepares one queue, in the order the orders arrived
+ * (created_at, then id: queue numbers repeat, see docs/adr/0003).
+ * ETA(X) = remaining duration of every unfinished order ahead of X (same tenant, still pending/diproses, walk-ins included)
  *        + X's own remaining duration.
- * Remaining duration: pending = full duration; diproses = duration minus whole minutes since processing_at, never below 1.
+ * Remaining duration: pending = full duration; diproses = duration minus the seconds since processing_at, never below 0 for the
+ * order itself. An unfinished order ahead that is already overdue still holds the queue, so it counts as one more minute.
  */
 class QueueEta
 {
-    /** Longest wait we ever promise; beyond this the number would be a guess. */
-    public const CAP = 180;
+    /** Longest wait we ever promise (seconds); beyond this the number would be a guess. */
+    public const CAP = 180 * 60;
+
+    /** An overdue order ahead of you has not left the queue yet: assume one more minute. */
+    private const OVERDUE_AHEAD = 60;
 
     /**
-     * Duration of ONE order. The single place that decides how its items combine: items of an order are prepared
+     * Duration of ONE order, in minutes. The single place that decides how its items combine: items of an order are prepared
      * together, so the longest one counts. shortcut: to make a kitchen with one cook sum them instead,
      * change this to ->sum() (and its test) – nothing else needs to move.
      */
@@ -31,20 +37,30 @@ class QueueEta
         return max(1, (int) ($longest ?? $default));
     }
 
-    private static function remaining(Order $order): int
+    private static function remaining(Order $order, bool $ahead): int
     {
-        $duration = self::duration($order);
+        $seconds = self::duration($order) * 60;
         if ($order->status !== Order::STATUS_PROCESSING) {
-            return $duration;
+            return $seconds;
         }
         $since = $order->processing_at ?? $order->updated_at ?? now();
+        $left = max($seconds - (int) $since->diffInSeconds(now(), true), 0);
 
-        return max($duration - (int) floor($since->diffInMinutes(now(), true)), 1);
+        return $ahead ? max($left, self::OVERDUE_AHEAD) : $left;
+    }
+
+    /** True when $other arrived before $order (same tenant): created_at (whole seconds; a legacy row without one sorts first), then id. */
+    private static function arrivedBefore(Order $other, Order $order): bool
+    {
+        $a = $other->created_at?->getTimestamp() ?? 0;
+        $b = $order->created_at?->getTimestamp() ?? 0;
+
+        return $a < $b || ($a === $b && $other->id < $order->id);
     }
 
     /**
-     * ETA minutes for every order of $orders whose status is in $statuses (default: only diproses, what customers see),
-     * keyed by order id and attached as ->eta_minutes (null for the others).
+     * ETA seconds for every order of $orders whose status is in $statuses (default: only diproses, what customers see),
+     * keyed by order id and attached as ->eta_seconds (null for the others).
      * One query for the whole queue of all involved tenants (plus one for their items), however many orders are passed.
      *
      * @param  Collection<int, Order>  $orders
@@ -52,7 +68,7 @@ class QueueEta
      */
     public static function attach(Collection $orders, array $statuses = [Order::STATUS_PROCESSING]): array
     {
-        $orders->each(fn (Order $o) => $o->setAttribute('eta_minutes', null));
+        $orders->each(fn (Order $o) => $o->setAttribute('eta_seconds', null));
         $targets = $orders->whereIn('status', $statuses);
         if ($targets->isEmpty()) {
             return [];
@@ -61,37 +77,51 @@ class QueueEta
         $queue = Order::with('orderItems:id,order_id,prep_minutes')
             ->whereIn('tenant_id', $targets->pluck('tenant_id')->unique())
             ->whereIn('status', ['pending', Order::STATUS_PROCESSING])
-            ->where(fn ($q) => $q->whereDate('queue_date', today())->orWhereIn('id', $targets->pluck('id')))
-            ->get(['id', 'tenant_id', 'status', 'queue_number', 'queue_date', 'processing_at', 'updated_at'])
+            ->get(['id', 'tenant_id', 'status', 'created_at', 'processing_at', 'updated_at'])
             ->groupBy('tenant_id');
 
         $etas = [];
         foreach ($targets as $order) {
-            $ahead = $order->queue_number === null ? collect()
-                : $queue->get($order->tenant_id, collect())->filter(fn (Order $o) => $o->id !== $order->id && $o->queue_number !== null && $o->queue_number < $order->queue_number
-                    && $o->queue_date?->toDateString() === $order->queue_date?->toDateString()); // numbers restart every day
-            $own = $queue->get($order->tenant_id, collect())->firstWhere('id', $order->id) ?? $order;
-            $minutes = $ahead->sum(fn (Order $o) => self::remaining($o)) + self::remaining($own);
-            $etas[$order->id] = min($minutes, self::CAP);
-            $order->setAttribute('eta_minutes', $etas[$order->id]);
+            $tenantQueue = $queue->get($order->tenant_id, collect());
+            $ahead = $tenantQueue->filter(fn (Order $o) => $o->id !== $order->id && self::arrivedBefore($o, $order));
+            $own = $tenantQueue->firstWhere('id', $order->id) ?? $order;
+            $seconds = $ahead->sum(fn (Order $o) => self::remaining($o, true)) + self::remaining($own, false);
+            $etas[$order->id] = min($seconds, self::CAP);
+            $order->setAttribute('eta_seconds', $etas[$order->id]);
         }
 
         return $etas;
     }
 
-    /** "Estimasi siap ± 15 menit" / "Sebentar lagi"; null when there is nothing to show. */
-    public static function label(?int $minutes): ?string
+    /** "12:45", or "Sebentar lagi" at zero; null when there is nothing to show. */
+    public static function clock(?int $seconds): ?string
     {
-        if ($minutes === null) {
+        if ($seconds === null) {
             return null;
         }
 
-        return $minutes <= 1 ? 'Sebentar lagi' : "Estimasi siap ± {$minutes} menit";
+        return $seconds <= 0 ? 'Sebentar lagi' : sprintf('%02d:%02d', intdiv($seconds, 60), $seconds % 60);
     }
 
-    /** Compact form for the tenant queue: "± 15 mnt". */
-    public static function short(?int $minutes): ?string
+    /** Screen-reader name of the countdown. Whole minutes, rounded up (never promises sooner than the clock); the browser refreshes it once a minute. */
+    public static function ariaLabel(?int $seconds): ?string
     {
-        return $minutes === null ? null : ($minutes <= 1 ? '< 1 mnt' : "± {$minutes} mnt");
+        return match (true) {
+            $seconds === null => null,
+            $seconds <= 0 => 'Perkiraan siap sebentar lagi',
+            default => 'Perkiraan siap dalam '.(int) ceil($seconds / 60).' menit',
+        };
+    }
+
+    /** Absolute moment the order is ready, in epoch milliseconds (what the browser counts down to). */
+    public static function deadlineMs(?int $seconds): ?int
+    {
+        return $seconds === null ? null : self::nowMs() + $seconds * 1000;
+    }
+
+    /** The server clock, epoch ms: sent with every deadline so the browser can count against it instead of the phone's own clock. */
+    public static function nowMs(): int
+    {
+        return (int) now()->valueOf();
     }
 }

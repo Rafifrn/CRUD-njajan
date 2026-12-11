@@ -38,8 +38,8 @@
             <span class="group-data-[status=diproses]/o:font-bold group-data-[status=diproses]/o:text-coffee-bean">Diproses</span>
             <span class="inline-flex items-center gap-1 group-data-[status=selesai]/o:font-bold group-data-[status=selesai]/o:text-emerald-800"><x-icon name="check" class="hidden size-3.5 group-data-[status=selesai]/o:block" />Siap</span>
         </div>
-        {{-- ETA: shown only while diproses (CSS on data-status); the text comes from the server on every poll (toaster.js paint), never computed in the browser --}}
-        <p class="mt-2 hidden text-xs text-warm-gray num empty:!hidden group-data-[status=diproses]/o:block" data-eta>{{ \App\Support\QueueEta::label($order->eta_minutes ?? null) }}</p>
+        {{-- countdown: only while diproses; the deadline comes from the server (and from every poll, toaster.js paint), the browser only counts down --}}
+        <x-eta-countdown :seconds="$order->eta_seconds ?? null" class="mt-3 text-lg" />
     </div>
     @endif
     <p class="hidden text-sm font-semibold text-red-800 group-data-[status=dibatalkan]/o:block">Dibatalkan</p>

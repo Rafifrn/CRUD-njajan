@@ -49,7 +49,9 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/home', function () {
         $tenants = HomeTenants::load();
 
-        $activeOrders = MyOrders::today(Auth::user())->where('status', '!=', 'dibatalkan')->values();
+        // the strip is a horizontal carousel: the order with a countdown (diproses) leads, then waiting, then ready; newest first within each
+        $activeOrders = MyOrders::today(Auth::user())->where('status', '!=', 'dibatalkan')
+            ->sortBy([fn ($a, $b) => array_search($a->status, ['diproses', 'pending', 'selesai']) <=> array_search($b->status, ['diproses', 'pending', 'selesai']), fn ($a, $b) => $b->id <=> $a->id])->values();
         $activeOrders->take(3)->load('orderItems:id,order_id,name,qty,options'); // one query for the 3 cards shown
 
         return view('user.home', compact('tenants', 'activeOrders'));
