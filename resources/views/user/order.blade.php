@@ -483,7 +483,8 @@ $$('[data-checkout]').forEach((btn) => btn.addEventListener('click', async () =>
             body: JSON.stringify({ items: Object.values(cart).map((i) => ({ product_type: i.type, id: i.id, qty: i.qty, ...(i.ids ? { options: i.ids } : {}) })) }),
         });
         const r = await res.json();
-        if (!r.success) throw new Error(r.message || 'Terjadi kesalahan');
+        if (!r.success && !r.redirect_url) throw new Error(r.message || 'Terjadi kesalahan');
+        // online: success or 502 both land on the pay page (the orders exist; it opens Snap or offers "Bayar sekarang")
         try { sessionStorage.removeItem('njajan-cart'); } catch (e) {}
         window.location.href = r.redirect_url || @json(route('pesanan'));
     } catch (e) {

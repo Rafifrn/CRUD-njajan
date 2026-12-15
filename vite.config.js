@@ -12,6 +12,8 @@ export default defineConfig({
                 'resources/js/order-live.js',
                 'resources/js/toaster.js',
                 'resources/js/sheet.js',
+                'resources/js/pay.js',
+                'resources/js/pay-wait.js',
             ],
             refresh: true,
         }),
