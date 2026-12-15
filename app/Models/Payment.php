@@ -11,7 +11,14 @@ class Payment extends Model
 
     protected $fillable = [
         'group_code',
-        'xendit_invoice_id',
+        'provider',
+        'gateway_order_id',
+        'snap_token',
+        'gateway_transaction_id',
+        'expires_at',
+        'gateway_status',
+        'attempts',
+        'xendit_invoice_id', // legacy rows only
         'status',
         'method',
         'payment_channel',
@@ -26,6 +33,7 @@ class Payment extends Model
     protected $casts = [
         'amount' => 'decimal:2',
         'paid_at' => 'datetime',
+        'expires_at' => 'datetime',
         'cash_received' => 'decimal:2',
         'change_amount' => 'decimal:2',
     ];
@@ -40,9 +48,21 @@ class Payment extends Model
         return match ($this->method) {
             'cash' => 'Tunai',
             'qris_static' => 'QRIS',
-            null, 'xendit_bypass' => 'Online',
+            null, 'bypass', 'xendit_bypass' => 'Online', // xendit_bypass: rows from before Round 7
+            'gopay' => 'GoPay',
+            'qris' => 'QRIS',
+            'shopeepay' => 'ShopeePay',
+            'bank_transfer' => 'Transfer bank',
+            'echannel' => 'Mandiri Bill',
+            'credit_card' => 'Kartu',
+            'cstore' => 'Gerai retail',
             default => strtoupper($this->method),
         };
+    }
+
+    public function isMidtrans(): bool
+    {
+        return $this->provider === 'midtrans';
     }
 
     public function statusLabel(): string
@@ -52,6 +72,7 @@ class Payment extends Model
             'pending' => 'Menunggu pembayaran',
             'expired' => 'Kedaluwarsa',
             'failed' => 'Gagal',
+            'refunded' => 'Dikembalikan',
             default => ucfirst((string) $this->status),
         };
     }

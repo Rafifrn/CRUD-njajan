@@ -6,10 +6,10 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\KasirReceiptController;
 use App\Http\Controllers\MenuController;
+use App\Http\Controllers\MidtransNotificationController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\RevenueExportController;
-use App\Http\Controllers\XenditWebhookController;
 use App\Models\Makanan;
 use App\Models\Minuman;
 use App\Models\Tenant;
@@ -32,11 +32,11 @@ Auth::routes(['login' => false]);
 
 /*
 |--------------------------------------------------------------------------
-| Webhook Xendit (tanpa CSRF, lihat bootstrap/app.php)
+| Webhook Midtrans (tanpa CSRF, lihat bootstrap/app.php; keabsahan = signature_key + GET status)
 |--------------------------------------------------------------------------
 */
 
-Route::post('/xendit/webhook', XenditWebhookController::class)->name('xendit.webhook');
+Route::post('/midtrans/notification', MidtransNotificationController::class)->middleware('throttle:120,1')->name('midtrans.notification');
 
 /*
 |--------------------------------------------------------------------------
@@ -51,7 +51,7 @@ Route::middleware(['auth'])->group(function () {
 
         // the strip is a horizontal carousel: the order with a countdown (diproses) leads, then waiting, then ready; newest first within each
         $activeOrders = MyOrders::today(Auth::user())->where('status', '!=', 'dibatalkan')
-            ->sortBy([fn ($a, $b) => array_search($a->status, ['diproses', 'pending', 'selesai']) <=> array_search($b->status, ['diproses', 'pending', 'selesai']), fn ($a, $b) => $b->id <=> $a->id])->values();
+            ->sortBy([fn ($a, $b) => array_search($a->status, ['menunggu_pembayaran', 'diproses', 'pending', 'selesai']) <=> array_search($b->status, ['menunggu_pembayaran', 'diproses', 'pending', 'selesai']), fn ($a, $b) => $b->id <=> $a->id])->values();
         $activeOrders->take(3)->load('orderItems:id,order_id,name,qty,options'); // one query for the 3 cards shown
 
         return view('user.home', compact('tenants', 'activeOrders'));
@@ -89,7 +89,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/struk/{groupCode}', [PaymentController::class, 'struk'])->name('struk');
 
     // Checkout multi-tenant (AJAX)
-    Route::post('/checkout', [CheckoutController::class, 'store'])->name('checkout');
+    Route::post('/checkout', [CheckoutController::class, 'store'])->middleware('throttle:checkout')->name('checkout');
 
     // Detail item (dipakai menu order)
     Route::get('/item/{kategori}/{id}', [MenuController::class, 'getItemData']);
@@ -172,9 +172,13 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->group(function () {
 
 /*
 |--------------------------------------------------------------------------
-| Pembayaran (redirect dari Xendit)
+| Pembayaran (halaman bayar Snap, hasil dari DB, bukan dari query string)
 |--------------------------------------------------------------------------
 */
+
+Route::get('/payment/{groupCode}/pay', [CheckoutController::class, 'pay'])->middleware('auth')->name('payment.pay');
+Route::post('/payment/{groupCode}/snap', [CheckoutController::class, 'snap'])->middleware(['auth', 'throttle:payment-token'])->name('payment.snap');
+Route::get('/payment/{groupCode}/state', [CheckoutController::class, 'state'])->middleware(['auth', 'throttle:60,1'])->name('payment.state');
 
 Route::get('/payment/{groupCode}/success', [CheckoutController::class, 'success'])
     ->middleware('auth')

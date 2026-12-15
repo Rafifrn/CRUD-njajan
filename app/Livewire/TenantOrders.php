@@ -54,6 +54,7 @@ class TenantOrders extends Component
             ->where('tenant_id', $this->tenant->id)
             ->whereDate('order_date', $this->tanggal)
             ->inactive()
+            ->everPaid()
             ->orderBy('order_date', 'desc')
             ->get();
     }

@@ -7,6 +7,8 @@ use App\Models\Minuman;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\Tenant;
+use App\Services\MidtransException;
+use App\Services\MidtransService;
 use App\Services\OptionPricing;
 use App\Services\QueueNumber;
 use App\Support\SafeLog;
@@ -34,6 +36,14 @@ class CheckoutController extends Controller
             'items.*.options' => 'nullable|array|max:30',
             'items.*.options.*' => 'integer',
         ]);
+
+        // Gateway on but not configured: say so, never fall back to the bypass (that would give away food for free)
+        $online = MidtransService::enabled();
+        if ($online && ! MidtransService::configured()) {
+            Log::error('Midtrans aktif tetapi MIDTRANS_SERVER_KEY / MIDTRANS_CLIENT_KEY belum di-set');
+
+            return response()->json(['success' => false, 'message' => 'Pembayaran online belum dikonfigurasi. Hubungi pengelola.'], 503);
+        }
 
         $user = $request->user();
 
@@ -118,7 +128,8 @@ class CheckoutController extends Controller
 
             $orders = [];
             foreach ($byTenant as $tenantId => $tenantItems) {
-                $queue = QueueNumber::next($tenantId);
+                // paid online orders get their number when the payment is confirmed (docs/adr/0004), not here
+                $queue = $online ? ['date' => now(QueueNumber::TZ)->toDateString(), 'number' => null] : QueueNumber::next($tenantId);
                 $total = $tenantItems->sum('subtotal');
 
                 $order = Order::create([
@@ -136,7 +147,7 @@ class CheckoutController extends Controller
                         'subtotal' => $i['subtotal'],
                     ])->all(),
                     'total' => $total,
-                    'status' => 'pending',
+                    'status' => $online ? Order::STATUS_AWAITING_PAYMENT : 'pending',
                     'payment_status' => 'unpaid',
                     'order_date' => now(),
                     'queue_date' => $queue['date'],
@@ -164,6 +175,8 @@ class CheckoutController extends Controller
                 'group_code' => $groupCode,
                 'amount' => collect($prepared)->sum('subtotal'),
                 'status' => 'pending',
+                'provider' => $online ? 'midtrans' : 'bypass',
+                ...($online ? ['gateway_order_id' => $groupCode.'-1', 'attempts' => 1, 'expires_at' => now()->addMinutes((int) config('services.midtrans.expiry_minutes', 30))] : []),
             ]);
 
             DB::commit();
@@ -178,9 +191,13 @@ class CheckoutController extends Controller
             ], 500);
         }
 
-        // BYPASS PAYMENT - auto mark as paid for development
+        if ($online) {
+            return $this->snapResponse($payment, $orders);
+        }
+
+        // BYPASS PAYMENT (MIDTRANS_ENABLED=false: dev / CI / rollback) - auto mark as paid
         $payment->update([
-            'method' => 'xendit_bypass',
+            'method' => 'bypass',
             'status' => 'paid',
             'paid_at' => now(),
         ]);
@@ -201,8 +218,70 @@ class CheckoutController extends Controller
         ]);
     }
 
+    /** Online: orders waiting for payment + the Snap token. A Midtrans failure keeps the orders; the pay page offers "Bayar sekarang" again. */
+    private function snapResponse(Payment $payment, array $orders)
+    {
+        $json = ['payment_group' => $payment->group_code, 'client_key_present' => MidtransService::configured(), 'redirect_url' => route('payment.pay', $payment->group_code),
+            'orders' => collect($orders)->map(fn ($o) => ['id' => $o->id, 'kode' => $o->kode, 'tenant' => $o->tenant->name, 'queue_number' => null, 'total' => $o->total])];
+        try {
+            $token = app(MidtransService::class)->tokenFor($payment);
+        } catch (MidtransException $e) {
+            Log::error('Midtrans: token Snap gagal dibuat', SafeLog::context($e, ['payment_group' => $payment->group_code]));
+
+            return response()->json($json + ['success' => false, 'snap_token' => null, 'message' => 'Pembayaran belum bisa dimulai. Pesananmu tersimpan, coba lagi dari halaman bayar.'], 502);
+        }
+
+        return response()->json($json + ['success' => true, 'snap_token' => $token['snap_token'] ?? null, 'message' => 'Pesanan dibuat. Selesaikan pembayaran untuk masuk antrian.']);
+    }
+
+    /** Halaman bayar: memuat snap.js (hanya di sini) dan membuka popup. */
+    public function pay(string $groupCode)
+    {
+        $payment = Payment::where('group_code', $groupCode)->with('orders.tenant')->firstOrFail();
+        $this->authorizePayment($payment);
+        if (! $payment->isMidtrans() || ! MidtransService::enabled() || in_array($payment->status, ['paid', 'refunded'], true)) {
+            return redirect()->route('payment.success', $groupCode);
+        }
+
+        return view('payment.pay', ['payment' => $payment, 'snapJs' => MidtransService::urls()['js'], 'clientKey' => config('services.midtrans.client_key'),
+            'sandbox' => ! config('services.midtrans.is_production')]);
+    }
+
+    /** Snap token for the popup: the same one while it lives, a new attempt only after expiry/failure. Never says why it refuses. */
+    public function snap(string $groupCode)
+    {
+        $payment = Payment::where('group_code', $groupCode)->with('orders')->firstOrFail();
+        $this->authorizePayment($payment);
+        abort_unless(MidtransService::enabled(), 404);
+
+        try {
+            $token = app(MidtransService::class)->tokenFor($payment);
+        } catch (MidtransException $e) {
+            Log::error('Midtrans: token Snap gagal dibuat', SafeLog::context($e, ['payment_group' => $groupCode]));
+
+            return response()->json(['message' => 'Pembayaran belum bisa dimulai. Coba lagi sebentar.'], 502);
+        }
+
+        return $token
+            ? response()->json($token)->header('Cache-Control', 'no-store')
+            : response()->json(['message' => 'Pesanan ini tidak bisa dibayar lagi.'], 409);
+    }
+
+    /** Poll target of the success page: state straight from the DB (the browser's own callbacks decide nothing). */
+    public function state(string $groupCode)
+    {
+        $payment = Payment::where('group_code', $groupCode)->with('orders')->firstOrFail();
+        $this->authorizePayment($payment);
+
+        return response()->json([
+            'status' => $payment->status,
+            'expires_at' => $payment->expires_at?->toIso8601String(),
+            'orders' => $payment->orders->map(fn ($o) => ['kode' => $o->kode, 'status' => $o->status, 'queue_number' => $o->queue_number])->values(),
+        ])->header('Cache-Control', 'no-store');
+    }
+
     /**
-     * Halaman sukses setelah bayar (redirect dari Xendit).
+     * Halaman hasil bayar. Isinya dari DB (diisi webhook / reconcile); ?transaction_status= di URL tidak dipercaya.
      */
     public function success(string $groupCode)
     {

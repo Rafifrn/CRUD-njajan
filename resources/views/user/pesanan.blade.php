@@ -20,6 +20,13 @@
             @endif
         </header>
         <div class="px-6 py-5">
+            @if ($order->isAwaitingPayment())
+                <div class="mb-4 rounded-xl bg-amber-100 p-4 ring-1 ring-amber-300" data-awaiting-payment>
+                    <p class="font-bold text-coffee-bean">Menunggu pembayaran</p>
+                    <p class="text-sm text-coffee-bean/80 mb-3">Belum masuk antrian dan belum ada nomor antrian.@if ($order->payment?->expires_at) Bayar sebelum {{ $order->payment->expires_at->timezone('Asia/Jakarta')->format('H:i') }} WIB.@endif</p>
+                    <a href="{{ route('payment.pay', $order->payment_group) }}" class="btn btn-primary min-h-12 w-full sm:w-auto font-bold">Bayar sekarang</a>
+                </div>
+            @endif
             @include('user.partials.order-steps', ['status' => $order->status])
             @if ($order->eta_seconds !== null)<x-eta-countdown :seconds="$order->eta_seconds" class="mb-4 text-xl" />@endif
             <ul class="divide-y divide-warm-sand/50 text-sm">

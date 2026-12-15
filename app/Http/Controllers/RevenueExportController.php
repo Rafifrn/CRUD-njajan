@@ -72,7 +72,7 @@ class RevenueExportController extends Controller
                     $o->kode,
                     $o->customer_label,
                     $walkIn ? 'Kasir' : 'Online',
-                    $walkIn ? ($o->payment?->methodLabel() ?? '-') : 'Online (belum terverifikasi, mode demo)',
+                    $walkIn ? ($o->payment?->methodLabel() ?? '-') : ($o->payment?->isMidtrans() ? 'Online (Midtrans, mode uji)' : 'Online (belum terverifikasi, mode demo)'),
                     $o->orderItems->map(fn ($i) => "{$i->qty}x {$i->name}")->implode(', '),
                     $t,
                     ucfirst($o->status),

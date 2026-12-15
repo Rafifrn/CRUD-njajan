@@ -43,7 +43,7 @@
                 </div>
                 <div class="rounded-lg bg-sage-mist/60 p-3 text-xs text-warm-gray">
                     Pesanan <b>belum bayar</b> dan <b>dibatalkan</b> tidak dihitung. Tanggal mengikuti waktu pesanan (WIB).
-                    Omzet <b>Online</b>: pembayaran online belum terverifikasi (mode demo).
+                    Omzet <b>Online</b>: @if (\App\Services\MidtransService::enabled())dibayar lewat Midtrans (mode uji, bukan uang asli); pesanan sebelum Midtrans aktif belum terverifikasi (mode demo).@else pembayaran online belum terverifikasi (mode demo).@endif
                 </div>
             </section>
         @endif

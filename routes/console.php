@@ -12,3 +12,6 @@ Artisan::command('inspire', function () {
 // withoutOverlapping: a slow run never stacks on the next minute; onOneServer: safe if a second scheduler is ever started
 // (both need an atomic-lock cache store; CACHE_STORE=database provides one).
 Schedule::command('orders:complete-ready')->everyMinute()->withoutOverlapping()->onOneServer();
+
+// Midtrans safety net (missed/late notification, expired Snap tokens); a no-op while MIDTRANS_ENABLED=false. Same scheduler service as above.
+Schedule::command('payments:reconcile')->everyMinute()->withoutOverlapping()->onOneServer();

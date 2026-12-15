@@ -173,6 +173,10 @@ Bebannya terbagi hampir sama rata, jadi round robin Caddy bekerja seperti yang d
 | **Least privilege** | Kunci SSH khusus deploy. VPS menarik image dengan token yang hanya punya izin `read:packages` |
 | **Hardening aplikasi** | `APP_DEBUG=false`, password akun seeder diganti, Grafana memakai password acak |
 
+## Pembayaran online (Midtrans Snap, sandbox)
+
+Checkout online memakai Midtrans Snap bila `MIDTRANS_ENABLED=true` (default `false` = bypass lama). Hanya sandbox, tanpa uang asli. Pesanan baru `menunggu_pembayaran` dan baru mendapat nomor antrian setelah dibayar (`docs/adr/0004-order-enters-queue-after-payment.md`). Setup, variabel `.env`, URL dashboard: `docs/payments-midtrans.md`. Perlu Laravel scheduler (service `scheduler` di `docker-compose.yml`) untuk `payments:reconcile`.
+
 ## Testing
 
 ```bash

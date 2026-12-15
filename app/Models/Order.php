@@ -37,6 +37,9 @@ class Order extends Model
 
     public const SOURCE_WALK_IN = 'walk_in';
 
+    /** Placed online, not yet paid: outside the line (no queue number, no ETA, not in the tenant's list). docs/adr/0004. */
+    public const STATUS_AWAITING_PAYMENT = 'menunggu_pembayaran';
+
     public const STATUS_PROCESSING = 'diproses';
 
     /** 'selesai' = ready for pickup (shown "Siap diambil"; the value predates auto-complete, so it was not renamed). */
@@ -45,7 +48,7 @@ class Order extends Model
     /** 'diambil' = picked up / auto-completed (shown "Selesai"). Terminal; only Riwayat shows it to customers. */
     public const STATUS_PICKED_UP = 'diambil';
 
-    public const STATUS_LABELS = ['pending' => 'Menunggu', 'diproses' => 'Diproses', 'selesai' => 'Siap diambil', 'diambil' => 'Selesai', 'dibatalkan' => 'Dibatalkan'];
+    public const STATUS_LABELS = ['menunggu_pembayaran' => 'Menunggu pembayaran', 'pending' => 'Menunggu', 'diproses' => 'Diproses', 'selesai' => 'Siap diambil', 'diambil' => 'Selesai', 'dibatalkan' => 'Dibatalkan'];
 
     public static function statusLabel(?string $status): string
     {
@@ -164,10 +167,16 @@ class Order extends Model
         return 'Tertunda sejak '.($day->equalTo(now('Asia/Jakarta')->subDay()->startOfDay()) ? 'kemarin' : $day->translatedFormat('j M'));
     }
 
-    /** Everything a customer still sees on Pesanan Saya / Beranda: active plus cancelled. */
+    /** Everything a customer still sees on Pesanan Saya / Beranda: active, waiting for payment, and cancelled. */
     public function scopeNotCompleted(Builder $q): void
     {
-        $q->where(fn ($w) => $w->active()->orWhere('status', 'dibatalkan'));
+        $q->where(fn ($w) => $w->active()->orWhereIn('status', [self::STATUS_AWAITING_PAYMENT, 'dibatalkan']));
+    }
+
+    /** Hides what was cancelled before it was ever paid (expired / failed online checkout): the tenant never owed it anything. */
+    public function scopeEverPaid(Builder $q): void
+    {
+        $q->where(fn ($w) => $w->where('payment_status', '!=', 'unpaid')->orWhere('source', self::SOURCE_WALK_IN));
     }
 
     /** Leaves the tenant's active queue: completed or cancelled. */
@@ -264,6 +273,11 @@ class Order extends Model
     public function isWalkIn(): bool
     {
         return $this->source === self::SOURCE_WALK_IN;
+    }
+
+    public function isAwaitingPayment(): bool
+    {
+        return $this->status === self::STATUS_AWAITING_PAYMENT;
     }
 
     /** Change status and append an audit row; callers decide which transitions are allowed. */
