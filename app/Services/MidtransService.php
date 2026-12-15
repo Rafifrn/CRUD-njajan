@@ -237,6 +237,9 @@ class MidtransService
         // same lock as checkout / walk-in (docs/adr/0003): tenants in ascending id, then the number is read inside this transaction
         Tenant::whereIn('id', $orders->pluck('tenant_id')->unique())->orderBy('id')->lockForUpdate()->get();
         $now = now();
+        if ($orders->isEmpty()) {
+            Log::warning('Midtrans: lunas tetapi tidak ada pesanan yang menunggu (dibatalkan admin?), cek refund manual', ['payment_group' => $p->group_code]);
+        }
 
         foreach ($orders as $order) {
             $queue = QueueNumber::next($order->tenant_id);

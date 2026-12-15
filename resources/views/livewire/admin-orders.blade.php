@@ -10,6 +10,7 @@
                class="field flex-1">
         <select wire:model.live="filterStatus" class="field">
             <option value="semua">Semua Status</option>
+            <option value="menunggu_pembayaran">Menunggu pembayaran</option>
             <option value="pending">Pending</option>
             <option value="diproses">Diproses</option>
             <option value="selesai">Siap diambil</option>

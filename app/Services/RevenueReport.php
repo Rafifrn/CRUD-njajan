@@ -295,7 +295,7 @@ class RevenueReport
         $range = self::clip($month, $month->endOfMonth());
 
         return $range
-            ? self::counted($tenantId, ...$range)->with(['user:id,name', 'payment:group_code,method', 'orderItems:id,order_id,name,qty'])
+            ? self::counted($tenantId, ...$range)->with(['user:id,name', 'payment:group_code,method,provider', 'orderItems:id,order_id,name,qty'])
                 ->orderBy('orders.order_date')->orderBy('orders.id')
             : null;
     }

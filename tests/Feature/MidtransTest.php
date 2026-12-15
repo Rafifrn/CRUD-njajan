@@ -272,9 +272,12 @@ test('settlement ganda idempoten: tidak ada nomor/log/penulisan kedua', function
     mtNotify($payment)->assertOk();
     $paidAt = $payment->fresh()->paid_at;
     $this->travel(5)->minutes();
+    Log::spy();
 
     mtNotify($payment)->assertOk();
     mtNotify($payment, ['transaction_status' => 'settlement'])->assertOk();
+
+    Log::shouldNotHaveReceived('warning'); // a duplicate is not a "late settlement"
 
     expect($order->fresh()->queue_number)->toBe(1)->and($order->statusLogs()->count())->toBe(1)->and($payment->fresh()->paid_at->equalTo($paidAt))->toBeTrue();
 });
@@ -474,6 +477,20 @@ test('omzet hanya menghitung pesanan online yang sudah dibayar', function () {
 
     mtNotify($payment)->assertOk();
     expect(RevenueReport::summary($tenant->id, $month)['total'])->toBe(15000);
+});
+
+test('omzet: catatan Online menyebut Midtrans mode uji saat gateway aktif, "mode demo" saat mati; CSV per payment', function () {
+    $tenant = makeTenant();
+    $kasir = makeKasir($tenant);
+    [$payment] = mtPlace($tenant);
+    mtNotify($payment)->assertOk();
+
+    $this->actingAs($kasir)->get('/tenant/omzet')->assertOk()->assertSee('dibayar lewat Midtrans (mode uji, bukan uang asli)');
+    $csv = $this->actingAs($kasir)->get('/tenant/omzet/export?bulan='.now()->format('Y-m'))->streamedContent();
+    expect($csv)->toContain('Online (Midtrans, mode uji)');
+
+    config(['services.midtrans.enabled' => false]);
+    $this->actingAs($kasir)->get('/tenant/omzet')->assertSee('pembayaran online belum terverifikasi (mode demo)')->assertDontSee('dibayar lewat Midtrans');
 });
 
 test('admin tidak bisa memajukan pesanan yang belum dibayar, hanya membatalkan (dengan alasan)', function () {
@@ -683,6 +700,7 @@ test('rahasia (Server Key, Signature Secret, signature_key, snap token) tidak pe
 
 // ---- schema / cleanup ------------------------------------------------------------------------------------------
 
+// MySQL: DDL commits implicitly, which would leave this test's rows behind for the next tests (CI runs the migration on MySQL itself)
 test('migrasi Midtrans bisa di-rollback dan dijalankan lagi (sqlite), data lama diberi provider', function () {
     foreach (['provider', 'gateway_order_id', 'snap_token', 'gateway_transaction_id', 'expires_at', 'gateway_status', 'attempts'] as $c) {
         expect(Schema::hasColumn('payments', $c))->toBeTrue();
@@ -697,6 +715,17 @@ test('migrasi Midtrans bisa di-rollback dan dijalankan lagi (sqlite), data lama 
 
     Artisan::call('migrate');
     expect(DB::table('payments')->orderBy('id')->pluck('provider', 'group_code')->all())->toBe(['OLD-1' => 'bypass', 'OLD-2' => 'manual', 'OLD-3' => 'xendit']);
+})->skip(fn () => DB::getDriverName() !== 'sqlite', 'DDL commits the test transaction on MySQL');
+
+test('lunas tanpa pesanan yang menunggu (dibatalkan admin lebih dulu): dicatat untuk refund manual, tidak error', function () {
+    [$payment, $order] = mtPlace();
+    $order->changeStatus('dibatalkan', makeUser('admin'), 'Dibatalkan admin');
+    Log::spy();
+
+    mtNotify($payment)->assertOk();
+
+    Log::shouldHaveReceived('warning')->withArgs(fn ($m) => str_contains($m, 'tidak ada pesanan yang menunggu'))->once();
+    expect($order->fresh()->status)->toBe('dibatalkan')->and($order->fresh()->queue_number)->toBeNull();
 });
 
 test('Xendit sudah hilang: tanpa paket, kelas, rute, atau konfigurasi', function () {

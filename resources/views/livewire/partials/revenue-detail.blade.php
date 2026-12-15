@@ -49,7 +49,7 @@
                     <li class="flex justify-between gap-2"><span><span class="inline-block w-2.5 h-2.5 rounded-full bg-lime-glow mr-1.5"></span>Tunai (kasir)</span><b class="num">{{ $rp($split['cash']['total']) }}</b></li>
                     <li class="flex justify-between gap-2"><span><span class="inline-block w-2.5 h-2.5 rounded-full bg-mauve-bark/50 mr-1.5"></span>QRIS (kasir)</span><b class="num">{{ $rp($split['qris']['total']) }}</b></li>
                 </ul>
-                <p class="text-xs text-warm-gray mt-2">Online: pembayaran online belum terverifikasi (mode demo).</p>
+                <p class="text-xs text-warm-gray mt-2">Online: @if (\App\Services\MidtransService::enabled())dibayar lewat Midtrans (mode uji, bukan uang asli); sebelum itu belum terverifikasi (mode demo).@else pembayaran online belum terverifikasi (mode demo).@endif</p>
             </div>
         </div>
     </section>

@@ -4,8 +4,10 @@ const root = document.querySelector('[data-pay-wait]');
 
 if (root) {
     let tries = 0;
-    const id = setInterval(async () => {
-        if (document.hidden) return;
+    let busy = false;
+    const check = async () => {
+        if (document.hidden || busy) return; // a background tab asks again the moment it is shown
+        busy = true;
         tries += 1;
         try {
             const res = await fetch(root.dataset.stateUrl, { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, cache: 'no-store', credentials: 'same-origin' });
@@ -13,11 +15,13 @@ if (root) {
                 const { status } = await res.json();
                 if (status !== 'pending') { clearInterval(id); window.location.reload(); return; }
             }
-        } catch { /* offline: try again on the next tick */ }
+        } catch { /* offline: try again on the next tick */ } finally { busy = false; }
         if (tries >= 20) {
             clearInterval(id);
             root.querySelector('[data-wait-text]').textContent = 'Belum ada konfirmasi pembayaran';
             root.querySelector('[data-wait-sub]').textContent = 'Jika kamu sudah membayar, tunggu sebentar lalu buka Pesanan Saya. Jika belum, tekan “Bayar sekarang”.';
         }
-    }, 3000);
+    };
+    const id = setInterval(check, 3000);
+    document.addEventListener('visibilitychange', check);
 }
