@@ -18,7 +18,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'tenant' => IsTenant::class,
         ]);
         $middleware->validateCsrfTokens(except: [
-            'xendit/webhook',
+            'midtrans/notification',
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

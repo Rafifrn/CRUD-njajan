@@ -87,6 +87,7 @@ class WalkInOrderService
                 Payment::create([
                     'group_code' => $groupCode,
                     'status' => 'paid',
+                    'provider' => 'manual', // kasir: cash / static QRIS confirmed by the cashier, never the gateway (DECISIONS round 1 #3)
                     'method' => $method,
                     'amount' => $total,
                     'cash_received' => $method === 'cash' ? $cashReceived : null,

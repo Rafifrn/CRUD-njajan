@@ -11,7 +11,7 @@ use Illuminate\Support\Collection;
 class MyOrders
 {
     /** Statuses the browser keeps polling for: a ready order is still waiting to disappear (auto-complete). */
-    public const ACTIVE = ['pending', 'diproses', 'selesai'];
+    public const ACTIVE = ['menunggu_pembayaran', 'pending', 'diproses', 'selesai'];
 
     /** @return Collection<int, Order> newest first, tenant loaded */
     public static function today(?User $user): Collection
@@ -37,6 +37,7 @@ class MyOrders
 
     /** Progress value (0–100) and screen-reader text per status; resources/js/toaster.js mirrors this table. */
     public const PROGRESS = [
+        'menunggu_pembayaran' => [0, 'Menunggu pembayaran'],
         'pending' => [33, 'Menunggu diproses'],
         'diproses' => [66, 'Sedang diproses'],
         'selesai' => [100, 'Siap diambil'],

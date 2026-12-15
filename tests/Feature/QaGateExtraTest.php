@@ -279,7 +279,7 @@ test('QA (info): pembatalan order bulan lalu baru terlihat setelah cache 10 meni
     expect($stale)->toBe(15000)->and($fresh)->toBe(0);
 });
 
-test('QA: checkout online (bypass) masih jalan dan masuk omzet sebagai Online', function () {
+test('QA: checkout online (bypass, MIDTRANS_ENABLED=false) masih jalan dan masuk omzet sebagai Online', function () {
     [$tenant, , $nasi, $teh] = qaSetup();
     $user = makeUser();
 
@@ -290,7 +290,7 @@ test('QA: checkout online (bypass) masih jalan dan masuk omzet sebagai Online', 
 
     $order = Order::sole();
     expect($order->payment_status)->toBe('paid')->and($order->source)->toBe('online')
-        ->and($order->payment->method)->toBe('xendit_bypass');
+        ->and($order->payment->method)->toBe('bypass')->and($order->payment->provider)->toBe('bypass');
     $r = RevenueReport::summary($tenant->id, '2026-12');
     expect($r['split']['online']['total'])->toBe(35000)->and($r['split']['kasir']['total'])->toBe(0);
 });

@@ -65,6 +65,7 @@
                                 <div class="flex items-center gap-2">
                                     <select wire:change="updateStatus({{ $order->id }}, $event.target.value)" aria-label="Status {{ $order->kode }}"
                                             class="field !py-1.5 text-xs">
+                                        @if ($order->isAwaitingPayment())<option value="menunggu_pembayaran" selected disabled>Menunggu pembayaran</option>@endif
                                         @foreach (['pending', 'diproses', 'selesai', 'diambil'] as $s)
                                             <option value="{{ $s }}" {{ $order->display_status === $s ? 'selected' : '' }}>{{ $s === 'pending' ? 'Pending' : \App\Models\Order::statusLabel($s) }}</option>
                                         @endforeach

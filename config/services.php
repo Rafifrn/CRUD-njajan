@@ -34,10 +34,23 @@ return [
             'channel' => env('SLACK_BOT_USER_DEFAULT_CHANNEL'),
         ],
     ],
-    'xendit' => [
-        'secret_key' => env('XENDIT_SECRET_KEY'),
-        'public_key' => env('XENDIT_PUBLIC_KEY'),
-        'callback_token' => env('XENDIT_CALLBACK_TOKEN'),
+
+    // Midtrans Snap (docs/payments-midtrans.md). enabled=false keeps the old bypass (dev/CI/rollback).
+    // Server Key only authorizes API calls; the Signature Secret Key (separate since 2026-10-28) only verifies webhooks.
+    // https://docs.midtrans.com/docs/access-keys
+    'midtrans' => [
+        'enabled' => (bool) env('MIDTRANS_ENABLED', false),
+        'is_production' => (bool) env('MIDTRANS_IS_PRODUCTION', false),
+        'allow_production' => (bool) env('MIDTRANS_ALLOW_PRODUCTION', false), // non-commercial guard: production refuses to boot without it
+        'server_key' => env('MIDTRANS_SERVER_KEY'),
+        'client_key' => env('MIDTRANS_CLIENT_KEY'),
+        // current + previous secret, so a regenerated key does not drop notifications while Midtrans switches over
+        'signature_keys' => array_values(array_filter([env('MIDTRANS_SIGNATURE_KEY'), env('MIDTRANS_SIGNATURE_KEY_PREVIOUS')])),
+        'expiry_minutes' => 30,
+        'urls' => [ // https://docs.midtrans.com/reference/get-transaction-status, /docs/snap-snap-integration-guide
+            'sandbox' => ['snap' => 'https://app.sandbox.midtrans.com/snap/v1/transactions', 'api' => 'https://api.sandbox.midtrans.com', 'js' => 'https://app.sandbox.midtrans.com/snap/snap.js'],
+            'production' => ['snap' => 'https://app.midtrans.com/snap/v1/transactions', 'api' => 'https://api.midtrans.com', 'js' => 'https://app.midtrans.com/snap/snap.js'],
+        ],
     ],
 
 ];

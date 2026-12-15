@@ -65,7 +65,8 @@ class AdminOrders extends Component
             return;
         }
         $order = Order::findOrFail($orderId);
-        if ($order->status === 'dibatalkan' || $order->status === $status) {
+        // an unpaid online order cannot be moved into the line by hand (it has no payment, no number): only cancelled
+        if ($order->status === 'dibatalkan' || $order->status === $status || $order->isAwaitingPayment()) {
             return;
         }
         $order->changeStatus($status, auth()->user());

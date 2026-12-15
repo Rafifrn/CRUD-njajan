@@ -73,6 +73,11 @@ class OrderController extends Controller
             'reason' => 'required_if:status,dibatalkan|nullable|string|min:5|max:255',
         ]);
 
+        // an unpaid online order only ever leaves menunggu_pembayaran by payment (docs/adr/0004) or by cancelling
+        if ($order->isAwaitingPayment() && $request->status !== 'dibatalkan') {
+            return redirect()->back()->with('success', 'Pesanan belum dibayar: hanya bisa dibatalkan.');
+        }
+
         if ($order->status !== 'dibatalkan' && $order->status !== $request->status) {
             $order->changeStatus($request->status, $request->user(), $request->input('reason'));
         }
